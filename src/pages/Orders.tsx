@@ -473,7 +473,7 @@ const Orders: React.FC = () => {
                 ], eventTypeFilter, (v) => setEventTypeFilter(v))}
                 {clearAllMenuSection('eventType')}
               </>)}
-              {columnHeader('status', 'Status', 'w-28', <>
+              {columnHeader('status', 'Status', 'w-32', <>
                 {sortMenuSection('status')}
                 {optionsMenuSection('Status', [
                   { value: 'all', label: 'All statuses' },
@@ -486,7 +486,7 @@ const Orders: React.FC = () => {
                 ], statusFilter, (v) => setStatusFilter(v))}
                 {clearAllMenuSection('status')}
               </>)}
-              {columnHeader('total', 'Total', 'w-28', <>
+              {columnHeader('total', 'Total', 'w-24', <>
                 {sortMenuSection('total')}
                 {textMenuSection('total', 'Contains...')}
                 {clearAllMenuSection('total')}
@@ -538,13 +538,13 @@ const Orders: React.FC = () => {
                   <div className="w-28 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700 capitalize">{order.eventType}</span>
                   </div>
-                  <div className="w-28 text-left border-r border-gray-200">
+                  <div className="w-32 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
                       {getStatusIcon(order.status)}
                       {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace('-', ' ')}
                     </span>
                   </div>
-                  <div className="w-28 text-right border-r border-gray-200 pr-3">
+                  <div className="w-24 text-right border-r border-gray-200 pr-3">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total)}</span>
                   </div>
                   <div className="w-28 text-right border-r border-gray-200 pr-3">
