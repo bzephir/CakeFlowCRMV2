@@ -307,7 +307,7 @@ const Invoices: React.FC = () => {
   );
 
   const columnHeader = (key: string, label: string, widthClass: string, menuContent: React.ReactNode) => (
-    <div className={`${widthClass} text-left border-r border-gray-200 pr-2 group`}>
+    <div className={`${widthClass} shrink-0 text-left border-r border-gray-200 pr-2 group`}>
       <div className="flex items-center justify-between gap-1">
         <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
         <div className="relative">
@@ -454,10 +454,11 @@ const Invoices: React.FC = () => {
         )}
 
         {/* Invoices Header */}
-        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
+        <div className="overflow-x-auto">
+        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[2004px]">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 min-w-[2004px]">
             <div className="flex items-center space-x-4 flex-1">
-              <div className="w-8 flex justify-center">
+              <div className="w-8 shrink-0 flex justify-center">
                 <input
                   type="checkbox"
                   checked={selectedInvoices.length === filteredInvoices.length && filteredInvoices.length > 0}
@@ -470,7 +471,7 @@ const Invoices: React.FC = () => {
                 {textMenuSection('id', 'Contains...')}
                 {clearAllMenuSection('id')}
               </>)}
-              {columnHeader('customer', 'Customer', 'flex-1', <>
+              {columnHeader('customer', 'Customer', 'w-[700px]', <>
                 {sortMenuSection('customer')}
                 {textMenuSection('customer', 'Contains...')}
                 {clearAllMenuSection('customer')}
@@ -533,7 +534,7 @@ const Invoices: React.FC = () => {
                 {clearAllMenuSection('balance')}
               </>)}
             </div>
-            <div className="w-28 pl-3">
+            <div className="w-28 pl-3 shrink-0">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
             </div>
           </div>
@@ -550,12 +551,12 @@ const Invoices: React.FC = () => {
             const isStriped = index % 2 === 1;
 
             return (
-            <div key={invoice.id} className={`border-l border-r border-b border-gray-200 shadow-sm overflow-hidden transition-colors hover:bg-aqua-100/50 ${
+            <div key={invoice.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[2004px] ${
               isStriped ? 'bg-aqua-50' : 'bg-white'
             }`}>
-              <div className="flex items-center justify-between px-4 py-2">
+              <div className="flex items-center justify-between px-4 py-2 min-w-[2004px]">
                 <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-8 flex justify-center">
+                  <div className="w-8 shrink-0 flex justify-center">
                     <input
                       type="checkbox"
                       checked={selectedInvoices.includes(invoice.id)}
@@ -563,40 +564,40 @@ const Invoices: React.FC = () => {
                       className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-40 border-r border-gray-200">
+                  <div className="w-40 shrink-0 border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewInvoice(invoice.id)}>
                       {invoice.id}
                     </span>
                   </div>
-                  <div className="flex-1 min-w-0 text-left border-r border-gray-200">
+                  <div className="w-[700px] shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 truncate block">{invoice.firstName} {invoice.lastName}</span>
                   </div>
-                  <div className="w-28 text-left border-r border-gray-200">
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-28 text-left border-r border-gray-200">
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700 capitalize">{invoice.eventType}</span>
                   </div>
-                  <div className="w-32 text-left border-r border-gray-200">
+                  <div className="w-32 shrink-0 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getInvoiceStatusColor(invoice.status)}`}>
                       {getStatusIcon(invoice.status)}
                       {getInvoiceStatusText(invoice.status)}
                     </span>
                   </div>
-                  <div className="w-36 text-left border-r border-gray-200">
+                  <div className="w-36 shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700">{formattedNextPayment}</span>
                   </div>
-                  <div className="w-24 text-right border-r border-gray-200 pr-3">
+                  <div className="w-24 shrink-0 text-right border-r border-gray-200 pr-3">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.total)}</span>
                   </div>
-                  <div className="w-28 text-right border-r border-gray-200 pr-3">
+                  <div className="w-28 shrink-0 text-right border-r border-gray-200 pr-3">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.amountPaid)}</span>
                   </div>
-                  <div className="w-28 text-right border-r border-gray-200 pr-3">
+                  <div className="w-28 shrink-0 text-right border-r border-gray-200 pr-3">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.balance)}</span>
                   </div>
                 </div>
-                <div className="w-28 flex justify-start pl-3">
+                <div className="w-28 shrink-0 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteInvoice(invoice.id)}
                     className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
@@ -610,6 +611,7 @@ const Invoices: React.FC = () => {
             </div>
             );
           })}
+        </div>
         </div>
 
         {/* No Results */}
