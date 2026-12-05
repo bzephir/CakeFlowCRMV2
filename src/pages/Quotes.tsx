@@ -332,14 +332,6 @@ const Quotes: React.FC = () => {
     };
   }, [filteredQuotes]);
 
-  const handleSummaryFilter = (status: string) => {
-    if (statusFilter === status) {
-      setStatusFilter('all');
-    } else {
-      setStatusFilter(status);
-    }
-  };
-
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentQuotes = sortedQuotes.slice(indexOfFirstItem, indexOfLastItem);
@@ -351,7 +343,7 @@ const Quotes: React.FC = () => {
     <div className="p-6">
       <Header title="Quotes" icon={Receipt} />
       {/* Actions Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-4">
         <div className="flex flex-col sm:flex-row gap-4 flex-1">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -364,21 +356,6 @@ const Quotes: React.FC = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
             />
-          </div>
-
-          <div className="relative">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="block w-full sm:w-36 pl-3 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:border-coral-500 text-sm"
-            >
-              <option value="all">All Statuses</option>
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-              <option value="expired">Expired</option>
-            </select>
           </div>
         </div>
 

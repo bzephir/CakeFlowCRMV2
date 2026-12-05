@@ -314,14 +314,6 @@ const Orders: React.FC = () => {
     };
   }, [filteredOrders]);
 
-  const handleSummaryFilter = (status: string) => {
-    if (statusFilter === status) {
-      setStatusFilter('all');
-    } else {
-      setStatusFilter(status);
-    }
-  };
-
   // Pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
@@ -334,7 +326,7 @@ const Orders: React.FC = () => {
     <div className="p-6">
       <Header title="Orders" icon={FileText} />
         {/* Actions Bar */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-4">
           <div className="flex flex-col sm:flex-row gap-4 flex-1">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -347,22 +339,6 @@ const Orders: React.FC = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
               />
-            </div>
-            
-            <div className="relative">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="block w-full sm:w-36 pl-3 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:border-coral-500 text-sm"
-              >
-                <option value="all">All Statuses</option>
-                <option value="inquiry">Inquiry</option>
-                <option value="quoted">Quoted</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="in-production">In Production</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
             </div>
           </div>
           
