@@ -2,11 +2,10 @@
 
 ## Product intent & audience
 
-- Business management application with list/table pages: Quotes, Orders, Inquiries (CRM/ERP-adjacent).
-- Includes an email/inbox page with inbox-style message list.
-- Quotes and Orders currently driven by sample data (no quotes in the database); Orders are stored.
-- Audience: internal/business users managing records and communications.
-- Workflow preference: work page-by-page — Quotes first, then Orders and Invoices later.
+- Business management application with list/table pages: Quotes, Orders, Inquiries (CRM/ERP-adjacent), plus an inbox-style email page.
+- Public-facing inquiry form collects event date from clients; internal users manage quotes, orders, inquiries, and communications.
+- Workflow preference: page-by-page — Quotes first, then Orders and Invoices later.
+- No orders table in the database yet; orders live only in sample data (quotes also sample data).
 
 ## Brand personality & voice
 
@@ -15,39 +14,29 @@
 ## Visual design & UX direction
 
 - Table pages: consistent table-grid layout.
-  - Row/header padding: `px-4 py-2`; column gap: `space-x-4`.
-  - ID columns ~160px; actions columns ~80px.
-  - Include checkbox selection columns and clickable ID/link columns; delete button as last column.
-- Quotes table final target: column order Quote #, Customer, Due Date, Event Type, Status, Total (relabeled from "Amount"); no Fulfillment or Event Date columns. Fulfillment details remain on quote detail page only.
-  - Status column data (badge) left-aligned, matching its left-aligned header.
-  - Customer column widened; remaining column widths rebalanced to fit cleanly in the frame.
-- Orders table: has Due Date column; keep Event Date. Do not modify further until user makes additional planned changes.
-- Email page: inbox-style list (distinct from table pages).
-  - No column header row; select-all checkbox stays at top.
-  - Row order: checkbox → star → priority marker → from name → subject → date → trash.
-  - From column: sender/recipient name only; Subject: subject text only, full available width.
-  - Date format: "MMM DD" (e.g., "Jan 15"). Unread emails bold.
-  - Priority marker: Lucide `bookmark` icon cycling on click: gray outline → green filled (normal) → yellow filled (high) → red filled (urgent).
-  - Select-all dropdown: stacked **Select** (All, None) and **Show priority** (colored markers as filters, plus "All") sections.
-  - Menu marker colors/icon match row marker exactly; trash icon far right; reply/archive live in expanded view.
-- Dropdowns site-wide: text left-aligned in closed state and open menu; no leftover funnel-icon padding.
+  - Row/header padding: `px-4 py-2`; column gap: `space-x-4`; ID columns ~160px; actions columns ~80px.
+  - Checkbox selection columns, clickable ID/link columns, delete button last.
+- Quotes table target: Quote #, Customer, Due Date, Event Type, Status, Total; no Fulfillment or Event Date columns. Status badge left-aligned; Customer widened.
+- Orders table: currently frozen pending user's planned changes.
+- Email page: inbox-style list, no column header row; checkbox → star → priority marker → from name → subject → date → trash. Date format "MMM DD"; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
+- Dropdowns site-wide: left-aligned text, no funnel-icon padding.
 
 ## Decisions, constraints & rationale
 
-- "Amount" relabeled to "Total" on Quotes (user-confirmed; matches Orders naming).
-- Due date is a new field on quotes (and orders, already added); event date retained on orders only; sample data uses sensible values (e.g., due date one week before event).
-- Quotes table dropped Fulfillment and Event Date to reduce clutter and focus on actionable info.
-- Email list simplified: removed email-address subline, customer-name subline, Status column, column headings.
-- Priority uses color-cycling bookmark (4 states) — compact and visual.
-- "Starred Only"/"Unread Only" checkboxes removed; Select dropdown section covers filtering.
-- Shared table padding/widths reduce friction across pages; all dropdowns left-aligned for consistency.
-- Orders table frozen until user specifies their planned changes; Invoices table also pending user direction.
-- Global `.bolt/prompt` instructions exist for beautiful production-worthy design, JSX + Tailwind, Lucide React icons only.
+- Quotes "Amount" relabeled "Total" (matches Orders naming).
+- Data model correction (user-confirmed): Dates are not a simple column swap.
+  - Public inquiry form: required Event Date with a date picker that blocks unavailable dates.
+  - Detailed order form: Event Date pre-filled from inquiry; separate fields for fulfillment_type (pickup/delivery), pickup_or_delivery_date (aka due date), pickup_window (time range); address fields only for delivery.
+  - Orders table stores event_date, pickup_or_delivery_date, pickup_window as separate columns; plus internal due_date defaulting to pickup_or_delivery_date, driving calendar/tasks/workflow automations.
+  - Internal due date is never shown to clients; client-facing surfaces show pickup/delivery date instead.
+- "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
+- Email list simplified (no sublines, status column, or headings); priority filter via Select dropdown replaced checkboxes.
+- Global `.bolt/prompt` instructions exist (beautiful production-worthy design, JSX + Tailwind, Lucide React icons only).
 
 ## Open questions & assumptions
 
-- Resolved: Quotes "Amount" → "Total".
-- Open: what additional changes user plans for Orders; what's needed for the Invoices table.
-- Assuming table-page standards (Orders & Inquiries) apply to future table pages.
-- Assuming priority toggle and starring persist per-session.
-- Unknown: full page inventory beyond Quotes, Orders, Inquiries, and Email.
+- Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
+- Open: whether to wire calendar/tasks/workflow automations to internal due date in same pass or follow-up.
+- Open: user's planned Orders table changes; Invoices table direction.
+- Assuming table-page standards apply to future table pages; priority/starring persist per-session.
+- Unknown: full page inventory beyond Quotes, Orders, Inquiries, Email.
