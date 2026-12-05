@@ -300,7 +300,7 @@ const Quotes: React.FC = () => {
             <div className="w-40 border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
             </div>
-            <div className="w-44 text-left border-r border-gray-200">
+            <div className="flex-1 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
             </div>
             <div className="w-28 text-left border-r border-gray-200">
@@ -312,12 +312,12 @@ const Quotes: React.FC = () => {
             <div className="w-28 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
             </div>
-            <div className="w-28 text-left">
+            <div className="w-28 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
             </div>
           </div>
-          <div className="w-20">
-            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
+          <div className="w-28 pl-3">
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
           </div>
         </div>
       </div>
@@ -355,8 +355,8 @@ const Quotes: React.FC = () => {
                       {quote.id}
                     </a>
                   </div>
-                  <div className="w-44 text-left border-r border-gray-200">
-                    <span className="text-sm font-medium text-gray-700">{quote.customer}</span>
+                  <div className="flex-1 min-w-0 text-left border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 truncate block">{quote.customer}</span>
                   </div>
                   <div className="w-28 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700">{formattedDueDate}</span>
@@ -370,17 +370,18 @@ const Quotes: React.FC = () => {
                       {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                     </span>
                   </div>
-                  <div className="w-28 text-right">
+                  <div className="w-28 text-right border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
                   </div>
                 </div>
-                <div className="w-20 flex justify-end">
+                <div className="w-28 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteQuote(quote.id)}
-                    className="text-pink-600 hover:text-pink-900 transition-colors"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-pink-600 rounded border border-transparent hover:border-pink-200 hover:bg-pink-50 transition-colors"
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete
                   </button>
                 </div>
               </div>
