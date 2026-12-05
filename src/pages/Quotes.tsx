@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { mockSampleQuoteDetail, mockSampleQuotesDetail, mockQuotesList } from '../data/mockData';
 import { generateDocumentNumber } from '../utils/documentNumbering';
-import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
-import { Plus, Search, Trash2, FileText, Clock, Receipt, CheckCircle2, XCircle, AlertCircle, Package, Truck, DollarSign, TrendingUp, Mail } from 'lucide-react';
+import { formatDate, formatCurrency } from '../utils/formatters';
+import { Plus, Search, Trash2, FileText, Clock, Receipt, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, Mail } from 'lucide-react';
 
 const Quotes: React.FC = () => {
   const navigate = useNavigate();
@@ -300,23 +300,20 @@ const Quotes: React.FC = () => {
             <div className="w-40">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
             </div>
-            <div className="w-40 text-left">
+            <div className="w-44 text-left">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
+            </div>
+            <div className="w-28 text-left">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</span>
             </div>
             <div className="w-28 text-left">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
             </div>
             <div className="w-28 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Date</span>
-            </div>
-            <div className="w-36 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Fulfillment</span>
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
             </div>
             <div className="w-28 text-right">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</span>
-            </div>
-            <div className="w-28 text-center">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
             </div>
           </div>
           <div className="w-20">
@@ -328,8 +325,8 @@ const Quotes: React.FC = () => {
       {/* Quotes List */}
       <div className="space-y-0">
         {currentQuotes.map((quote) => {
-          const eventDate = new Date(quote.eventDate);
-          const formattedEventDate = `${String(eventDate.getMonth() + 1).padStart(2, '0')}/${String(eventDate.getDate()).padStart(2, '0')}/${eventDate.getFullYear()}`;
+          const dueDate = new Date((quote as any).dueDate || quote.eventDate);
+          const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
 
           return (
             <div key={quote.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
@@ -359,27 +356,19 @@ const Quotes: React.FC = () => {
                     <span className="text-sm font-medium text-gray-700">{quote.customer}</span>
                   </div>
                   <div className="w-28 text-left">
+                    <span className="text-sm text-gray-700">{formattedDueDate}</span>
+                  </div>
+                  <div className="w-28 text-left">
                     <span className="text-sm text-gray-700">{quote.eventType}</span>
                   </div>
                   <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formattedEventDate}</span>
-                  </div>
-                  <div className="w-36 text-left">
-                    <span className="text-sm text-gray-700 flex items-center">
-                      {quote.fulfillmentType === 'pickup'
-                        ? <><Package className="h-3 w-3 mr-1" /> {quote.pickupTime ? formatTime(quote.pickupTime) : 'TBD'}</>
-                        : <><Truck className="h-3 w-3 mr-1" /> {quote.deliveryTime ? formatTime(quote.deliveryTime) : 'TBD'}</>
-                      }
-                    </span>
-                  </div>
-                  <div className="w-28 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
-                  </div>
-                  <div className="w-28 flex justify-center">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(quote.status)}`}>
                       {getStatusIcon(quote.status)}
                       {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                     </span>
+                  </div>
+                  <div className="w-28 text-right">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
                   </div>
                 </div>
                 <div className="w-20 flex justify-end">

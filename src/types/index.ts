@@ -33,6 +33,13 @@ export interface Order {
   customer?: string;
   email?: string;
   fulfillmentType: 'pickup' | 'delivery';
+  pickupOrDeliveryDate?: string;
+  pickupWindow?: string;
+  dueDate?: string;
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryState?: string;
+  deliveryZip?: string;
   pickupTime?: string;
   deliveryTime?: string;
   customerId: string;
@@ -93,6 +100,7 @@ export interface Quote {
   pickupTime?: string;
   deliveryTime?: string;
   eventDate: string;
+  dueDate?: string;
   status: 'accepted' | 'sent' | 'draft' | 'rejected' | 'expired';
   total: number;
   createdAt: string;

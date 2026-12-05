@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import Header from '../components/Header';
 import VenueSelector from '../components/VenueSelector';
 import { Venue } from '../types/venue';
-import { 
-  Upload, 
-  X, 
+import { checkDateAvailability } from '../utils/dateAvailability';
+import {
+  Upload,
+  X,
   Calendar,
   Users,
   Palette,
@@ -14,6 +15,7 @@ import {
 
 const InquiryForm: React.FC = () => {
   const [formType, setFormType] = useState<'celebration' | 'wedding' | 'corporate'>('celebration');
+  const { isDateUnavailable } = checkDateAvailability;
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -96,12 +98,6 @@ const InquiryForm: React.FC = () => {
         ...prev,
         [name]: value
       }));
-    }
-    if (formData.fulfillmentType === 'pickup' && !formData.pickupTime) {
-      newErrors.pickupTime = 'Pickup time is required';
-    }
-    if (formData.fulfillmentType === 'delivery' && !formData.deliveryTime) {
-      newErrors.deliveryTime = 'Delivery time is required';
     }
   };
 
@@ -239,8 +235,12 @@ const InquiryForm: React.FC = () => {
                     id="eventDate"
                     name="eventDate"
                     required
+                    min={new Date().toISOString().slice(0, 10)}
                     value={formData.eventDate}
-                    onChange={handleInputChange}
+                    onChange={(e) => {
+                      if (isDateUnavailable(e.target.value)) return;
+                      setFormData(prev => ({ ...prev, eventDate: e.target.value }));
+                    }}
                     className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   />
                 </div>
