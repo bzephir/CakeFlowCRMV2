@@ -437,7 +437,7 @@ const Orders: React.FC = () => {
 
         {/* Orders Header */}
         <div className="overflow-x-auto">
-        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[1308px]">
+        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
           <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
             <div className="flex items-center space-x-4 flex-1">
               <div className="w-8 shrink-0 flex justify-center">
@@ -453,7 +453,7 @@ const Orders: React.FC = () => {
                 {textMenuSection('id', 'Contains...')}
                 {clearAllMenuSection('id')}
               </>)}
-              {columnHeader('customerName', 'Customer', 'w-[300px]', <>
+              {columnHeader('customerName', 'Customer', 'flex-1 min-w-[200px]', <>
                 {sortMenuSection('customerName')}
                 {textMenuSection('customerName', 'Contains...')}
                 {clearAllMenuSection('customerName')}
@@ -514,7 +514,7 @@ const Orders: React.FC = () => {
             const isStriped = index % 2 === 1;
 
             return (
-            <div key={order.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[1308px] ${
+            <div key={order.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 ${
               isStriped ? 'bg-aqua-50' : 'bg-white'
             }`}>
               <div className="flex items-center justify-between px-4 py-2">
@@ -532,7 +532,7 @@ const Orders: React.FC = () => {
                       {order.id}
                     </span>
                   </div>
-                  <div className="w-[300px] shrink-0 text-left border-r border-gray-200">
+                  <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 truncate block">{order.customerName}</span>
                   </div>
                   <div className="w-28 shrink-0 text-left border-r border-gray-200">
