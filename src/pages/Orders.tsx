@@ -4,7 +4,20 @@ import Header from '../components/Header';
 import { mockOrdersList } from '../data/mockData';
 import { formatCurrency } from '../utils/formatters';
 import { generateDocumentNumber } from '../utils/documentNumbering';
-import { Plus, Search, Mail, Trash2, FileText, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp } from 'lucide-react';
+import { Plus, Search, Mail, Trash2, FileText, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, MoreVertical, Check } from 'lucide-react';
+
+type SortKey = 'id' | 'customerName' | 'dueDate' | 'eventType' | 'status' | 'total' | 'balance';
+type SortDirection = 'asc' | 'desc';
+type DueDateFilter = 'all' | '7' | '14' | '30';
+
+const STATUS_ORDER: Record<string, number> = {
+  inquiry: 0,
+  quoted: 1,
+  confirmed: 2,
+  'in-production': 3,
+  completed: 4,
+  cancelled: 5,
+};
 
 const Orders: React.FC = () => {
   const navigate = useNavigate();
@@ -13,6 +26,12 @@ const Orders: React.FC = () => {
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
+  const [eventTypeFilter, setEventTypeFilter] = useState('all');
+  const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all');
+  const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customerName: '', total: '', balance: '' });
 
   // Use centralized mock data
   const orders = mockOrdersList;
@@ -84,13 +103,186 @@ const Orders: React.FC = () => {
     }
   };
 
-  // Filter orders based on search term and status filter
+  // Filter orders based on search, status, and per-column filters
+  const eventTypes = Array.from(new Set(orders.map(o => o.eventType)));
+
   const filteredOrders = orders.filter(order => {
     const matchesSearch = order.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          order.id.includes(searchTerm);
     const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesEventType = eventTypeFilter === 'all' || order.eventType === eventTypeFilter;
+
+    let matchesDueDate = true;
+    if (dueDateFilter !== 'all') {
+      const due = new Date((order as any).dueDate || order.eventDate);
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const end = new Date(startOfToday);
+      end.setDate(end.getDate() + parseInt(dueDateFilter, 10));
+      matchesDueDate = !isNaN(due.getTime()) && due >= startOfToday && due <= end;
+    }
+
+    const matchesText = (key: string, value: string) => {
+      const t = textFilters[key];
+      return !t || value.toLowerCase().includes(t.toLowerCase());
+    };
+    const matchesId = matchesText('id', order.id);
+    const matchesCustomer = matchesText('customerName', order.customerName);
+    const matchesTotal = matchesText('total', `${formatCurrency(order.total)} ${order.total}`);
+    const matchesBalance = matchesText('balance', `${formatCurrency(order.balance || 0)} ${order.balance ?? 0}`);
+
+    return matchesSearch && matchesStatus && matchesEventType && matchesDueDate &&
+      matchesId && matchesCustomer && matchesTotal && matchesBalance;
   });
+
+  const sortedOrders = useMemo(() => {
+    if (!sortConfig) return filteredOrders;
+    const { key, direction } = sortConfig;
+    const val = (o: typeof orders[number]): string | number | null => {
+      switch (key) {
+        case 'id': return o.id;
+        case 'customerName': return o.customerName.toLowerCase();
+        case 'dueDate': {
+          const t = new Date((o as any).dueDate || o.eventDate).getTime();
+          return isNaN(t) ? null : t;
+        }
+        case 'eventType': return (o.eventType || '').toLowerCase();
+        case 'status': return STATUS_ORDER[o.status] ?? 99;
+        case 'total': return o.total;
+        case 'balance': return o.balance ?? null;
+      }
+    };
+    return [...filteredOrders].sort((a, b) => {
+      const av = val(a);
+      const bv = val(b);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
+      return direction === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredOrders, sortConfig]);
+
+  const handleSort = (key: SortKey, direction: SortDirection) => {
+    setSortConfig({ key, direction });
+    setCurrentPage(1);
+    setOpenMenu(null);
+  };
+
+  const filterActiveFor = (key: string): boolean => {
+    switch (key) {
+      case 'status': return statusFilter !== 'all';
+      case 'eventType': return eventTypeFilter !== 'all';
+      case 'dueDate': return dueDateFilter !== 'all';
+      case 'id': return !!textFilters.id;
+      case 'customerName': return !!textFilters.customerName;
+      case 'total': return !!textFilters.total;
+      case 'balance': return !!textFilters.balance;
+      default: return false;
+    }
+  };
+
+  const clearColumnFilter = (key: string) => {
+    switch (key) {
+      case 'status': setStatusFilter('all'); break;
+      case 'eventType': setEventTypeFilter('all'); break;
+      case 'dueDate': setDueDateFilter('all'); break;
+      case 'id': setTextFilters(prev => ({ ...prev, id: '' })); break;
+      case 'customerName': setTextFilters(prev => ({ ...prev, customerName: '' })); break;
+      case 'total': setTextFilters(prev => ({ ...prev, total: '' })); break;
+      case 'balance': setTextFilters(prev => ({ ...prev, balance: '' })); break;
+    }
+    setCurrentPage(1);
+  };
+
+  const sortMenuSection = (key: SortKey) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Sort</p>
+      <button onClick={() => handleSort(key, 'asc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Ascending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'asc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => handleSort(key, 'desc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Descending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'desc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => { if (sortConfig?.key === key) setSortConfig(null); setCurrentPage(1); }} className="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-50">
+        Clear
+      </button>
+    </div>
+  );
+
+  const optionsMenuSection = (
+    title: string,
+    options: { value: string; label: string }[],
+    current: string,
+    onPick: (value: string) => void
+  ) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">{title}</p>
+      {options.map(option => (
+        <button
+          key={option.value}
+          onClick={() => { onPick(option.value); setCurrentPage(1); }}
+          className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+        >
+          <span>{option.label}</span>
+          {current === option.value && <Check className="h-3.5 w-3.5 text-coral-600" />}
+        </button>
+      ))}
+    </div>
+  );
+
+  const textMenuSection = (key: string, placeholder: string) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Filter</p>
+      <div className="px-3 py-1">
+        <input
+          type="text"
+          value={textFilters[key] || ''}
+          onChange={(e) => { setTextFilters(prev => ({ ...prev, [key]: e.target.value })); setCurrentPage(1); }}
+          placeholder={placeholder}
+          className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:border-coral-500"
+        />
+      </div>
+    </div>
+  );
+
+  const clearAllMenuSection = (key: string) => (
+    <div className="py-1">
+      <button onClick={() => clearColumnFilter(key)} className="w-full px-3 py-1.5 text-left text-sm text-coral-600 hover:bg-gray-50">
+        Clear all filters
+      </button>
+    </div>
+  );
+
+  const columnHeader = (key: string, label: string, widthClass: string, menuContent: React.ReactNode) => (
+    <div className={`${widthClass} text-left border-r border-gray-200 pr-2 group`}>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
+        <div className="relative">
+          <button
+            onClick={() => setOpenMenu(openMenu === key ? null : key)}
+            className={`p-0.5 rounded transition-colors ${filterActiveFor(key) ? 'text-coral-600' : 'text-gray-400 group-hover:text-gray-600'}`}
+            title={`Sort or filter ${label}`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          {filterActiveFor(key) && (
+            <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-coral-500 pointer-events-none"></span>
+          )}
+          {openMenu === key && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />
+              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-20 text-left">
+                {menuContent}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   const orderStats = useMemo(() => {
     const total = filteredOrders.length;
@@ -133,7 +325,7 @@ const Orders: React.FC = () => {
   // Pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentOrders = filteredOrders.slice(indexOfFirstItem, indexOfLastItem);
+  const currentOrders = sortedOrders.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
@@ -277,27 +469,57 @@ const Orders: React.FC = () => {
                   className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
               </div>
-              <div className="w-40 border-r border-gray-200">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Order #</span>
-              </div>
-              <div className="flex-1 text-left border-r border-gray-200">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
-              </div>
-              <div className="w-28 text-left border-r border-gray-200">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</span>
-              </div>
-              <div className="w-28 text-left border-r border-gray-200">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
-              </div>
-              <div className="w-28 text-left border-r border-gray-200">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
-              </div>
-              <div className="w-28 text-left border-r border-gray-200 pr-3">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
-              </div>
-              <div className="w-28 text-left border-r border-gray-200 pr-3">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Balance</span>
-              </div>
+              {columnHeader('id', 'Order #', 'w-40', <>
+                {sortMenuSection('id')}
+                {textMenuSection('id', 'Contains...')}
+                {clearAllMenuSection('id')}
+              </>)}
+              {columnHeader('customerName', 'Customer', 'flex-1', <>
+                {sortMenuSection('customerName')}
+                {textMenuSection('customerName', 'Contains...')}
+                {clearAllMenuSection('customerName')}
+              </>)}
+              {columnHeader('dueDate', 'Due Date', 'w-28', <>
+                {sortMenuSection('dueDate')}
+                {optionsMenuSection('Show due in', [
+                  { value: 'all', label: 'Any date' },
+                  { value: '7', label: 'Next 7 days' },
+                  { value: '14', label: 'Next 14 days' },
+                  { value: '30', label: 'Next 30 days' },
+                ], dueDateFilter, (v) => setDueDateFilter(v as DueDateFilter))}
+                {clearAllMenuSection('dueDate')}
+              </>)}
+              {columnHeader('eventType', 'Event Type', 'w-28', <>
+                {sortMenuSection('eventType')}
+                {optionsMenuSection('Event type', [
+                  { value: 'all', label: 'All types' },
+                  ...eventTypes.map(t => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) })),
+                ], eventTypeFilter, (v) => setEventTypeFilter(v))}
+                {clearAllMenuSection('eventType')}
+              </>)}
+              {columnHeader('status', 'Status', 'w-28', <>
+                {sortMenuSection('status')}
+                {optionsMenuSection('Status', [
+                  { value: 'all', label: 'All statuses' },
+                  { value: 'inquiry', label: 'Inquiry' },
+                  { value: 'quoted', label: 'Quoted' },
+                  { value: 'confirmed', label: 'Confirmed' },
+                  { value: 'in-production', label: 'In Production' },
+                  { value: 'completed', label: 'Completed' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                ], statusFilter, (v) => setStatusFilter(v))}
+                {clearAllMenuSection('status')}
+              </>)}
+              {columnHeader('total', 'Total', 'w-28', <>
+                {sortMenuSection('total')}
+                {textMenuSection('total', 'Contains...')}
+                {clearAllMenuSection('total')}
+              </>)}
+              {columnHeader('balance', 'Balance', 'w-28', <>
+                {sortMenuSection('balance')}
+                {textMenuSection('balance', 'Contains...')}
+                {clearAllMenuSection('balance')}
+              </>)}
             </div>
             <div className="w-28 pl-3">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
