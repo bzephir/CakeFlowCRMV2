@@ -455,8 +455,8 @@ const Invoices: React.FC = () => {
 
         {/* Invoices Header */}
         <div className="overflow-x-auto">
-        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[1846px]">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 min-w-[1846px]">
+        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[1596px]">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 min-w-[1596px]">
             <div className="flex items-center space-x-4 flex-1">
               <div className="w-8 shrink-0 flex justify-center">
                 <input
@@ -471,7 +471,7 @@ const Invoices: React.FC = () => {
                 {textMenuSection('id', 'Contains...')}
                 {clearAllMenuSection('id')}
               </>)}
-              {columnHeader('customer', 'Customer', 'w-[550px]', <>
+              {columnHeader('customer', 'Customer', 'w-[300px]', <>
                 {sortMenuSection('customer')}
                 {textMenuSection('customer', 'Contains...')}
                 {clearAllMenuSection('customer')}
@@ -551,10 +551,10 @@ const Invoices: React.FC = () => {
             const isStriped = index % 2 === 1;
 
             return (
-            <div key={invoice.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[1846px] ${
+            <div key={invoice.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[1596px] ${
               isStriped ? 'bg-aqua-50' : 'bg-white'
             }`}>
-              <div className="flex items-center justify-between px-4 py-2 min-w-[1846px]">
+              <div className="flex items-center justify-between px-4 py-2 min-w-[1596px]">
                 <div className="flex items-center space-x-4 flex-1">
                   <div className="w-8 shrink-0 flex justify-center">
                     <input
@@ -569,7 +569,7 @@ const Invoices: React.FC = () => {
                       {invoice.id}
                     </span>
                   </div>
-                  <div className="w-[550px] shrink-0 text-left border-r border-gray-200">
+                  <div className="w-[300px] shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 truncate block">{invoice.firstName} {invoice.lastName}</span>
                   </div>
                   <div className="w-28 shrink-0 text-left border-r border-gray-200">
