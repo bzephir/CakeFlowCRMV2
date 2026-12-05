@@ -377,7 +377,7 @@ const Quotes: React.FC = () => {
                 <div className="w-28 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteQuote(quote.id)}
-                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-pink-600 rounded border border-pink-300 bg-pink-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-pink-200 hover:border-pink-400"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
                     title="Delete"
                   >
                     <Trash2 className="h-3.5 w-3.5 mr-1" />
