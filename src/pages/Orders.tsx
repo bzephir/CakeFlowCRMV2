@@ -2,9 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { mockOrdersList } from '../data/mockData';
-import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
 import { generateDocumentNumber } from '../utils/documentNumbering';
-import { Plus, Search, Eye, CreditCard as Edit, Mail, Trash2, Download, Calendar, Copy, FileText, Clock, CheckCircle2, XCircle, AlertCircle, ArrowRightCircle, Package, Truck, DollarSign, TrendingUp, CircleDollarSign, Hourglass } from 'lucide-react';
+import { Plus, Search, Mail, Trash2, FileText, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp } from 'lucide-react';
 
 const Orders: React.FC = () => {
   const navigate = useNavigate();
@@ -49,24 +49,6 @@ const Orders: React.FC = () => {
     const newOrderNumber = generateDocumentNumber('order');
     console.log('Creating new order with number:', newOrderNumber);
     navigate('/orders/new', { state: { orderNumber: newOrderNumber } });
-  };
-
-  const handleEditOrder = (orderId: string) => {
-    navigate(`/orders/${orderId}/edit`);
-  };
-
-  const handleSendOrder = (orderId: string) => {
-    alert(`Email order ${orderId} to customer`);
-  };
-
-  const handleDownloadOrder = (orderId: string) => {
-    alert(`Download order ${orderId} as PDF`);
-  };
-
-  const handleDuplicateOrder = (orderId: string) => {
-    const newOrderNumber = generateDocumentNumber('order');
-    console.log('Duplicating order with new number:', newOrderNumber);
-    alert(`Duplicate order ${orderId} as ${newOrderNumber}`);
   };
 
   const handleDeleteOrder = (orderId: string) => {
@@ -285,9 +267,9 @@ const Orders: React.FC = () => {
 
         {/* Orders Header */}
         <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-          <div className="flex items-center justify-between px-4 py-2">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
             <div className="flex items-center space-x-4 flex-1">
-              <div className="w-10 flex justify-center">
+              <div className="w-8 flex justify-center">
                 <input
                   type="checkbox"
                   checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0}
@@ -295,47 +277,48 @@ const Orders: React.FC = () => {
                   className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
               </div>
-              <div className="w-28">
+              <div className="w-40 border-r border-gray-200">
                 <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Order #</span>
               </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Date</span>
-              </div>
-              <div className="w-36 text-left">
+              <div className="flex-1 text-left border-r border-gray-200">
                 <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
               </div>
-              <div className="w-24 text-left">
+              <div className="w-28 text-left border-r border-gray-200">
+                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</span>
+              </div>
+              <div className="w-28 text-left border-r border-gray-200">
                 <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
               </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Due</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Next Payment</span>
-              </div>
-              <div className="w-32 text-center">
+              <div className="w-28 text-left border-r border-gray-200">
                 <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
               </div>
+              <div className="w-28 text-left border-r border-gray-200 pr-3">
+                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
+              </div>
+              <div className="w-28 text-left border-r border-gray-200 pr-3">
+                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Balance</span>
+              </div>
             </div>
-            <div className="w-44">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
+            <div className="w-28 pl-3">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
             </div>
           </div>
         </div>
 
         {/* Orders List */}
         <div className="space-y-0">
-          {currentOrders.map((order) => (
-            <div key={order.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
+          {currentOrders.map((order, index) => {
+            const dueDate = new Date((order as any).dueDate || order.eventDate);
+            const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
+            const isStriped = index % 2 === 1;
+
+            return (
+            <div key={order.id} className={`border-l border-r border-b border-gray-200 shadow-sm overflow-hidden transition-colors hover:bg-aqua-100/50 ${
+              isStriped ? 'bg-aqua-50' : 'bg-white'
+            }`}>
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-10 flex justify-center">
+                  <div className="w-8 flex justify-center">
                     <input
                       type="checkbox"
                       checked={selectedOrders.includes(order.id)}
@@ -343,79 +326,47 @@ const Orders: React.FC = () => {
                       className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-28">
-                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600" onClick={() => handleViewOrder(order.id)}>
+                  <div className="w-40 border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewOrder(order.id)}>
                       {order.id}
                     </span>
                   </div>
-                  <div className="w-24 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(order.eventDate)}</span>
+                  <div className="flex-1 min-w-0 text-left border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 truncate block">{order.customerName}</span>
                   </div>
-                  <div className="w-36 text-left">
-                    <span className="text-sm font-medium text-gray-700">{order.customerName}</span>
+                  <div className="w-28 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-24 text-left">
+                  <div className="w-28 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700 capitalize">{order.eventType}</span>
                   </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total)}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total - (order.balance || 0))}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.balance || 0)}</span>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(order.eventDate)}</span>
-                  </div>
-                  <div className="w-32 flex justify-center">
+                  <div className="w-28 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
                       {getStatusIcon(order.status)}
                       {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace('-', ' ')}
                     </span>
                   </div>
+                  <div className="w-28 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total)}</span>
+                  </div>
+                  <div className="w-28 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.balance || 0)}</span>
+                  </div>
                 </div>
-                <div className="w-44 flex justify-end space-x-2">
-                  <button
-                    onClick={() => handleViewOrder(order.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="View"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleEditOrder(order.id)}
-                    className="text-coral-600 hover:text-coral-900 transition-colors"
-                    title="Edit"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleSendOrder(order.id)}
-                    className="text-mint-600 hover:text-mint-900 transition-colors"
-                    title="Send"
-                  >
-                    <Mail className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDownloadOrder(order.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="Download"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
+                <div className="w-28 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteOrder(order.id)}
-                    className="text-pink-600 hover:text-pink-900 transition-colors"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete
                   </button>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* No Results */}
