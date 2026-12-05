@@ -21,7 +21,7 @@ const Quotes: React.FC = () => {
       case 'accepted': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-pink-100 text-pink-800';
+      case 'rejected': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
