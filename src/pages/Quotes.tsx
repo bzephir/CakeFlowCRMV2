@@ -297,19 +297,19 @@ const Quotes: React.FC = () => {
                 className="h-4 w-4 text-coral-600 border-gray-300 rounded"
               />
             </div>
-            <div className="w-40">
+            <div className="w-40 border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
             </div>
-            <div className="w-44 text-left">
+            <div className="w-44 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
             </div>
-            <div className="w-28 text-left">
+            <div className="w-28 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</span>
             </div>
-            <div className="w-28 text-left">
+            <div className="w-28 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
             </div>
-            <div className="w-28 text-left">
+            <div className="w-28 text-left border-r border-gray-200">
               <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
             </div>
             <div className="w-28 text-left">
@@ -330,8 +330,8 @@ const Quotes: React.FC = () => {
           const isStriped = index % 2 === 1;
 
           return (
-            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm overflow-hidden transition-colors ${
-              isStriped ? 'bg-aqua-50 hover:bg-aqua-100/50' : 'bg-white hover:bg-gray-50'
+            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm overflow-hidden transition-colors hover:bg-aqua-100/50 ${
+              isStriped ? 'bg-aqua-50' : 'bg-white'
             }`}>
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center space-x-4 flex-1">
@@ -343,7 +343,7 @@ const Quotes: React.FC = () => {
                       className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-40">
+                  <div className="w-40 border-r border-gray-200">
                     <a
                       href={`#/quotes/${quote.id}`}
                       onClick={(e) => {
@@ -355,16 +355,16 @@ const Quotes: React.FC = () => {
                       {quote.id}
                     </a>
                   </div>
-                  <div className="w-44 text-left">
+                  <div className="w-44 text-left border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700">{quote.customer}</span>
                   </div>
-                  <div className="w-28 text-left">
+                  <div className="w-28 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-28 text-left">
+                  <div className="w-28 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700">{quote.eventType}</span>
                   </div>
-                  <div className="w-28 text-left">
+                  <div className="w-28 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(quote.status)}`}>
                       {getStatusIcon(quote.status)}
                       {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
