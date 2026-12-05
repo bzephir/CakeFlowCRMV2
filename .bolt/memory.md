@@ -21,12 +21,13 @@
   - Uniform slightly deeper aqua hover on all rows.
 - Alignment: all column titles and data left-aligned except Total/Balance, right-aligned.
 - Quotes table: Quote #, Customer, Due Date, Event Type, Status, Total, divided Actions column; Status badge left-aligned; Customer is the flexible column that absorbs spare width (truncate long names).
-- Three-dots column menus on both Quotes and Orders (now confirmed and implemented): icon top-right inside title cell, subtle until hover; one dropdown at a time, opens leftward from right edge; click-outside closes.
+- Toolbar above Quotes and Orders tables: Create button only — no search box, no status dropdown (removed per user). Column three-dots menus are the sole sort/filter mechanism.
+- Three-dots column menus on Quotes and Orders: icon top-right inside title cell, subtle until hover; one dropdown at a time, opens leftward from right edge; click-outside closes.
   - Sort section (Ascending / Descending / Clear, coral checkmark on active); Filter section — Status list (pipeline order), Event Type list, Due Date windows (Next 7/14/30 days, Any), or type-to-narrow "contains" filter for IDs, Customer, Total, Balance.
-  - Coral dot on filtered columns; "Clear all filters" link per column. Filters stack with top-of-page search box and status dropdown (kept in sync); sorting applies after filtering; filter/sort changes reset pagination to page 1.
+  - Coral dot on filtered columns; "Clear all filters" link per column. Filter/sort changes reset pagination to page 1.
   - Menu styling: white panel, light gray border, soft shadow, left-aligned text; no colored highlights besides coral.
 - Sort semantics: IDs/Customer/Event Type alphabetical; Due Date chronological; Status by pipeline order (Quotes: Draft → Sent → Accepted → Rejected → Expired; Orders: Inquiry, Quoted, Confirmed, In Production, Completed, Cancelled); numerics numeric; nulls to bottom.
-- Orders table: Order #, Customer, Due Date, Event Type, Status, Total, Balance, Actions (Paid/Next Payment removed). Order # column narrowed by a third; Customer absorbs freed width. Delete-only chip in Actions (quick-actions View/Edit/Send/Download dropped pending confirmation).
+- Orders table: Order #, Customer, Due Date, Event Type, Status, Total, Balance, Actions. Order # column narrowed by a third; Customer absorbs freed width. Delete-only chip in Actions.
 - Delete button pattern: solid chip look — light fill inside permanent thin outline, hover deepens fill with lift + stronger shadow; trash icon + "Delete"; Actions column widened with divider.
 - Coral = brand accent: Create Quote button, checkboxes, Delete button, Rejected badge, filter indicator dot.
 - Email page: inbox-style list, no header row; checkbox → star → priority marker → from → subject → date → trash; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
@@ -34,6 +35,7 @@
 
 ## Decisions, constraints & rationale
 
+- Top-of-page search box and status dropdown removed from both Quotes and Orders (user request); status/type filtering consolidated into column menus, eliminating the two-places-to-filter overlap. Summary cards and empty-state messages now reference column filters only; unused search wiring removed.
 - Quotes "Amount" relabeled "Total"; column menus confirmed for both Quotes and Orders.
 - MM/DD/YYYY requested for Orders; Quotes scope unconfirmed.
 - Data model (user-confirmed): dates are not a simple column swap.
@@ -44,10 +46,11 @@
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
 - Theme's existing aqua palette used for striping/borders/hover. Pink rejected as too dark; coral chosen as brand accent.
 - Rejected status badge color must stay consistent across three places (Quotes table, quote detail, customer detail) — each keeps its own color-mapping copy.
-- Event type normalization: root cause was inconsistent capitalization/wording in sample data ("wedding" vs "Wedding", stray "Corporate Event") causing duplicate filter options; fixed via script across rows, filter menus, and all display pages. Customer pages list separate types (Birthday, Anniversary) in their own sample data — out of scope.
+- Event type normalization: fixed via script across rows, filter menus, and all display pages; customer pages use their own separate types (out of scope).
 
 ## Open questions & assumptions
 
+- Open: removed search box previously matched customer email, which column menus don't — whether to add email to the Customer type-to-narrow filter.
 - Open: whether dropping Orders row icon buttons (View/Edit/Send/Download) in favor of Delete-only chip is approved.
 - Open: whether MM/DD/YYYY applies to Quotes table too.
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
