@@ -15,9 +15,10 @@
 
 - Table pages: consistent table-grid layout.
   - Row/header padding: `px-4 py-2`; column gap: `space-x-4`; ID columns ~160px; actions columns ~80px.
-  - Header and data-row column widths must match exactly per column (mismatched widths, e.g. header w-44 vs row w-40, shifts later columns out of alignment with titles).
+  - Header and data-row column widths must match exactly per column (mismatched widths shift later columns out of alignment with titles).
   - Checkbox selection columns, clickable ID/link columns, delete button last.
-- Alignment rule (user-explicit): all column titles left-aligned; all column data left-aligned except the Total column, whose values are right-aligned within the column.
+  - Tables are framed with an outer border plus header bottom border; rows alternate zebra striping in pale muted aqua (theme's aqua-50; aqua-100 as stronger fallback), odd rows white, hover preserved on both.
+- Alignment rule (user-explicit): all column titles left-aligned; all data left-aligned except the Total column, right-aligned within the column.
 - Quotes table target: Quote #, Customer, Due Date, Event Type, Status, Total; no Fulfillment or Event Date columns. Status badge left-aligned; Customer widened.
 - Orders table: currently frozen pending user's planned changes.
 - Email page: inbox-style list, no column header row; checkbox → star → priority marker → from name → subject → date → trash. Date format "MMM DD"; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
@@ -32,8 +33,8 @@
   - Orders table stores event_date, pickup_or_delivery_date, pickup_window as separate columns; plus internal due_date defaulting to pickup_or_delivery_date, driving calendar/tasks/workflow automations.
   - Internal due date is never shown to clients; client-facing surfaces show pickup/delivery date instead.
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
-- Email list simplified (no sublines, status column, or headings); priority filter via Select dropdown replaced checkboxes.
 - Recurring alignment issues traced to width mismatches between header and data-row cells — fix by sharing exact width classes per column.
+- Theme has an existing aqua palette; use it for table striping/borders rather than adding colors.
 - Global `.bolt/prompt` instructions exist (beautiful production-worthy design, JSX + Tailwind, Lucide React icons only).
 
 ## Open questions & assumptions
@@ -41,5 +42,6 @@
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
 - Open: whether to wire calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Open: user's planned Orders table changes; Invoices table direction.
-- Assuming table-page standards apply to future table pages; priority/starring persist per-session.
+- Open: whether striping tint (aqua-50 vs aqua-100) is acceptable once applied.
+- Assuming table-page standards (including borders + aqua zebra striping) apply to future table pages; priority/starring persist per-session.
 - Unknown: full page inventory beyond Quotes, Orders, Inquiries, Email.
