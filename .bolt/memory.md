@@ -13,11 +13,11 @@
 
 ## Visual design & UX direction
 
-- Table pages: consistent table-grid layout; **all columns are static/fixed-width** (user directive) — no flexible columns anywhere.
+- Table pages: consistent table-grid layout; **all columns are static/fixed-width** — no flexible columns anywhere.
+  - Customer column is the **largest of all columns**: ~875px, sized to fit a full 125-character customer name on one line (no ellipsis). This overrides the earlier pending-ellipsis idea; applies to Invoices, Quotes, and Orders.
+  - Tables have ~2,000px+ minimum total width; single horizontal scrollbar so headers + rows scroll together.
   - Row/header padding: `px-4 py-2`; actions columns ~80px; Status column 128px; Total 96px.
   - Header and data-row column widths must match exactly per column; width changes are paired to preserve total table width.
-  - Customer is now fixed-width too: long names clip with ellipsis (pending user confirmation on width).
-  - Tables get a minimum overall width; narrow screens get a single horizontal scrollbar (headers + rows scroll together); desktop appearance unchanged.
   - Checkbox selection columns, clickable ID/link columns, delete last.
   - Outer border plus header bottom border; zebra striping in pale muted aqua (aqua-50; aqua-100 fallback), odd rows white; light-gray vertical column dividers matching framing border; uniform deeper aqua hover.
   - Right-aligned money columns keep a small gap before the divider.
@@ -39,8 +39,9 @@
 
 ## Decisions, constraints & rationale
 
-- **All table columns static-width** (user request); Customer no longer absorbs spare width — replaced by fixed width + ellipsis; table min-width + horizontal scroll handles narrow screens.
-- Invoices: user requested identical styling/functionality to Quotes/Orders, MM/DD/YYYY dates, and the specified column order.
+- **Customer column is the widest** (user directive): sized (~875px) to fit 125-character names on input, resolving the earlier open width question — no ellipsis/clip for Customer. Assistant noted the resulting ~2× screen width and offered a smaller fallback (300–400px) if the user changes their mind.
+- **All table columns static-width**; table min-width + horizontal scroll handles narrow screens.
+- Invoices: identical styling/functionality to Quotes/Orders, MM/DD/YYYY dates, specified column order.
 - "Are you sure?" delete confirmation is the standard delete pattern on Quotes, Orders, and Invoices.
 - Toolbar finalized: search kept, status dropdown removed — status/type filtering lives in column menus.
 - Quotes "Amount" relabeled "Total". MM/DD/YYYY confirmed for Orders, Quotes, and Invoices.
@@ -52,12 +53,13 @@
 - Theme's existing aqua palette used for striping/borders/hover. Pink rejected; coral chosen as brand accent.
 - Rejected status badge color consistent across Quotes table, quote detail, customer detail (each keeps its own color-mapping copy).
 - Event type normalization fixed via script across rows, filter menus, and display pages; customer pages use their own types (out of scope).
+- Note: the 125-character cap on customer-name input is user-asserted; not currently enforced in code (order form uses customer search picker with no cap).
 
 ## Open questions & assumptions
 
-- Open: Customer fixed-width value — user asked to confirm whether ~standard width with "..." clipping is okay or a wider (e.g., 2× date column) width is preferred.
 - Open: whether restored search should also match customer email (it previously did; column menus don't).
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
 - Open: wiring calendar/tasks/workflow automations to internal due date in same pass or follow-up.
+- Open (user may revisit): ~875px Customer width makes tables ~2× screen width with regular horizontal scrolling; 300–400px fallback with ellipsis offered.
 - Assuming fixed-width columns, paired resizing, aqua hover, vertical dividers, column menus, sortable columns, delete-only chip with confirmation, and MM/DD/YYYY apply to future table pages; priority/starring persist per-session.
-- Unknown: full page inventory beyond Quotes, Orders, Invoices, Inquiries, Email.
+- Unknown: full page inventory beyond Quotes, Orders, Invoices, Inquiries, Email; whether 125-char limit should be enforced in the customer picker.
