@@ -352,7 +352,7 @@ const Quotes: React.FC = () => {
                       {quote.id}
                     </a>
                   </div>
-                  <div className="w-40 text-left">
+                  <div className="w-44 text-left">
                     <span className="text-sm font-medium text-gray-700">{quote.customer}</span>
                   </div>
                   <div className="w-28 text-left">
@@ -367,7 +367,7 @@ const Quotes: React.FC = () => {
                       {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                     </span>
                   </div>
-                  <div className="w-28 text-left">
+                  <div className="w-28 text-right">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
                   </div>
                 </div>
