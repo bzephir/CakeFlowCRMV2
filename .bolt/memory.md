@@ -21,7 +21,8 @@
   - Uniform slightly deeper aqua hover on all rows.
 - Alignment rule (user-explicit): all column titles left-aligned; all data left-aligned except Total column, right-aligned.
 - Quotes table: Quote #, Customer, Due Date, Event Type, Status, Total, divided Actions column; Status badge left-aligned; Customer is the flexible column that absorbs spare width (truncate long names).
-- Delete button final pattern (user-requested, latest iteration): light pink fill inside a permanent thin pink outline — reads as a solid pink chip; hover deepens fill one shade with lift + stronger shadow. Trash icon + word "Delete". Actions column widened to fit with a divider before it.
+- Delete button pattern: solid chip look — light fill inside a permanent thin outline, hover deepens fill one shade with lift + stronger shadow. Trash icon + word "Delete". Actions column widened to fit with a divider before it.
+  - Color: user rejected pink as too dark; switching to coral, which is the brand accent used elsewhere (Create Quote button, checkboxes). Use coral family for fill/outline/text/hover.
 - Space distribution: one flexible text column (Customer) absorbs spare width; fixed columns keep exact widths.
 - Orders table: currently frozen pending user's planned changes.
 - Email page: inbox-style list, no header row; checkbox → star → priority marker → from → subject → date (format "MMM DD") → trash; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
@@ -37,7 +38,7 @@
   - Internal due date never shown to clients; client-facing surfaces show pickup/delivery date.
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
 - Theme has an existing aqua palette; use it for table striping/borders/hover rather than adding colors.
-- Delete button settled as filled pink chip: fill + permanent outline, deepened fill + shadow lift on hover.
+- Delete button color: pink rejected as too dark; coral chosen to match existing brand accent (Create Quote button, checkboxes).
 - Global `.bolt/prompt` instructions exist (beautiful production-worthy design, JSX + Tailwind, Lucide React icons only).
 
 ## Open questions & assumptions
@@ -46,7 +47,7 @@
 - Open: wiring calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Open: user's planned Orders table changes; Invoices table direction.
 - Open: whether striping tint (aqua-50 vs aqua-100) is acceptable once applied.
-- Open: confirmation on the filled pink Delete button look (just implemented; awaiting feedback).
+- Open: confirmation on the coral Delete button look once applied (awaiting user feedback).
 - Assuming the filled/raised delete-button pattern, aqua hover, and vertical dividers apply to future table pages.
 - Assuming priority/starring persist per-session.
 - Unknown: full page inventory beyond Quotes, Orders, Inquiries, Email.
