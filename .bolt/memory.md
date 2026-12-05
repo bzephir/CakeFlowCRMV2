@@ -27,22 +27,23 @@
   - Coral dot on filtered columns; "Clear all filters" link per column; filter/sort changes reset pagination to page 1.
   - Menu styling: white panel, light gray border, soft shadow, left-aligned text; no colored highlights besides coral.
 - Sort semantics: IDs/Customer/Event Type alphabetical; dates chronological; Status by pipeline order (Quotes: Draft → Sent → Accepted → Rejected → Expired; Orders: Inquiry, Quoted, Confirmed, In Production, Completed, Cancelled); numerics numeric; nulls to bottom.
-- Delete button pattern: solid chip look — light fill inside permanent thin outline, hover deepens fill with lift + stronger shadow; trash icon + "Delete"; Actions column widened with divider. Quotes and Orders use delete-only chip (row icon buttons View/Edit/Send/Download dropped).
+- Delete pattern: coral delete-only chip (row icon buttons View/Edit/Send/Download dropped) + "Are you sure?" confirmation pop-up before removal — applied to Quotes, Orders, and Invoices. Actions column widened with divider.
 - Coral = brand accent: Create buttons, checkboxes, Delete button, Rejected badge, filter indicator dot.
 - Email page: inbox-style list, no header row; checkbox → star → priority marker → from → subject → date → trash; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
 - Dropdowns site-wide: left-aligned text, no funnel-icon padding.
-- Invoices table (new, mirrors Quotes/Orders):
+- Invoices table (mirrors Quotes/Orders):
   - Column order: Invoice #, Customer, Due Date, Event Type, Status, Next Payment Date, Total, Last Payment, Balance Due, Actions.
   - Next Payment Date uses the invoice's "next payment due" field, falling back to due date; all dates MM/DD/YYYY.
-  - Three money columns (Total, Last Payment, Balance Due) right-aligned; Status badge left-aligned in widened 128px column; coral Delete chip only in Actions; clickable invoice # link retained.
+  - Three money columns (Total, Last Payment, Balance Due) right-aligned; Status badge left-aligned in widened 128px column; coral Delete chip in Actions; clickable invoice # link retained.
 
 ## Decisions, constraints & rationale
 
 - Invoices: user requested identical styling/functionality to Quotes/Orders, MM/DD/YYYY dates, and the new column order above.
+- User confirmed the "Are you sure?" delete confirmation stays and now applies to Quotes and Orders too (previously one-click there); this is the standard delete pattern going forward.
 - Status column 128px on all tables, Total slimmed to 96px; type check and build pass on prior work.
 - Toolbar finalized per user reversal: search kept, status dropdown removed — status/type filtering lives in column menus.
 - Quotes "Amount" relabeled "Total"; column menus confirmed for Quotes and Orders.
-- MM/DD/YYYY confirmed for Orders, Quotes, and now Invoices.
+- MM/DD/YYYY confirmed for Orders, Quotes, and Invoices.
 - Data model (user-confirmed):
   - Public inquiry form: required Event Date picker blocking unavailable dates.
   - Detailed order form: Event Date pre-filled from inquiry; separate fulfillment_type (pickup/delivery), pickup_or_delivery_date (due date), pickup_window (time range); address fields only for delivery.
@@ -54,11 +55,9 @@
 
 ## Open questions & assumptions
 
-- Open (from Invoices work): whether Invoices keeps its existing delete confirmation pop-up or goes one-click like Quotes/Orders.
 - Open: whether the restored search should also match customer email (it previously did; column menus don't).
-- Open: final approval on Orders delete-only chip replacing row icon buttons.
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
 - Open: wiring calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Open: confirmation on coral Delete button, Rejected badge, and column menu look once applied.
-- Assuming paired-width column resizing, aqua hover, vertical dividers, column menus, sortable columns, delete-only chip, and MM/DD/YYYY apply to future table pages; priority/starring persist per-session.
+- Assuming paired-width column resizing, aqua hover, vertical dividers, column menus, sortable columns, delete-only chip with confirmation, and MM/DD/YYYY apply to future table pages; priority/starring persist per-session.
 - Unknown: full page inventory beyond Quotes, Orders, Invoices, Inquiries, Email.
