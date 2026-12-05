@@ -454,7 +454,7 @@ const Quotes: React.FC = () => {
 
       {/* Quotes Header */}
       <div className="overflow-x-auto">
-      <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[1512px]">
+      <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0 min-w-[1430px]">
         <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
           <div className="flex items-center space-x-4 flex-1">
             <div className="w-8 shrink-0 flex justify-center">
@@ -465,7 +465,7 @@ const Quotes: React.FC = () => {
                 className="h-4 w-4 text-coral-600 border-gray-300 rounded"
               />
             </div>
-            <div className="w-40 shrink-0 border-r border-gray-200 pr-2 group">
+            <div className="w-32 shrink-0 border-r border-gray-200 pr-2 group">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
                 <div className="relative">
@@ -492,7 +492,7 @@ const Quotes: React.FC = () => {
                 </div>
               </div>
             </div>
-            {columnHeader('customer', 'Customer', 'w-[700px]', <>
+            {columnHeader('customer', 'Customer', 'w-[550px]', <>
               {sortMenuSection('customer')}
               {textMenuSection('customer', 'Contains...')}
               {clearAllMenuSection('customer')}
@@ -547,7 +547,7 @@ const Quotes: React.FC = () => {
           const isStriped = index % 2 === 1;
 
           return (
-            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[1512px] ${
+            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 min-w-[1430px] ${
               isStriped ? 'bg-aqua-50' : 'bg-white'
             }`}>
               <div className="flex items-center justify-between px-4 py-2">
@@ -560,7 +560,7 @@ const Quotes: React.FC = () => {
                       className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-40 shrink-0 border-r border-gray-200">
+                  <div className="w-32 shrink-0 border-r border-gray-200">
                     <a
                       href={`#/quotes/${quote.id}`}
                       onClick={(e) => {
@@ -572,7 +572,7 @@ const Quotes: React.FC = () => {
                       {quote.id}
                     </a>
                   </div>
-                  <div className="w-[700px] shrink-0 text-left border-r border-gray-200">
+                  <div className="w-[550px] shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 truncate block">{quote.customer}</span>
                   </div>
                   <div className="w-28 shrink-0 text-left border-r border-gray-200">

@@ -169,7 +169,7 @@ const InquiryForm: React.FC = () => {
                     id="firstName"
                     name="firstName"
                     required
-                    maxLength={45}
+                    maxLength={35}
                     value={formData.firstName}
                     onChange={handleInputChange}
                     className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
@@ -184,7 +184,7 @@ const InquiryForm: React.FC = () => {
                     id="lastName"
                     name="lastName"
                     required
-                    maxLength={45}
+                    maxLength={35}
                     value={formData.lastName}
                     onChange={handleInputChange}
                     className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
