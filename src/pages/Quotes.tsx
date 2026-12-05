@@ -287,7 +287,7 @@ const Quotes: React.FC = () => {
 
       {/* Quotes Header */}
       <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-        <div className="flex items-center justify-between px-4 py-2">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
           <div className="flex items-center space-x-4 flex-1">
             <div className="w-8 flex justify-center">
               <input
@@ -324,12 +324,15 @@ const Quotes: React.FC = () => {
 
       {/* Quotes List */}
       <div className="space-y-0">
-        {currentQuotes.map((quote) => {
+        {currentQuotes.map((quote, index) => {
           const dueDate = new Date((quote as any).dueDate || quote.eventDate);
           const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
+          const isStriped = index % 2 === 1;
 
           return (
-            <div key={quote.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
+            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm overflow-hidden transition-colors ${
+              isStriped ? 'bg-aqua-50 hover:bg-aqua-100/50' : 'bg-white hover:bg-gray-50'
+            }`}>
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center space-x-4 flex-1">
                   <div className="w-8 flex justify-center">
