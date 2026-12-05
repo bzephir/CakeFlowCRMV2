@@ -22,7 +22,7 @@
   - Light vertical column dividers: thin light-gray right-edge border on every column cell (header and data rows), matching framing border color.
 - Alignment rule (user-explicit): all column titles left-aligned; all data left-aligned except Total column, right-aligned.
 - Quotes table: Quote #, Customer, Due Date, Event Type, Status, Total, then a divided Actions column; no Fulfillment or Event Date columns. Status badge left-aligned; Customer is the flexible column that absorbs extra width (truncate long names).
-- Delete action is a labeled button: trash icon + word "Delete" in pink tone, with subtle hover highlight; Actions column widened to fit (~header says "Actions"), with a column divider before it.
+- Delete action: labeled button — trash icon + word "Delete" in pink tone — now with a permanent thin pink outline at rest and a slightly raised look: soft drop shadow plus gentle lift on hover with stronger shadow. Actions column widened to fit, with a column divider before it.
 - Space distribution preference: one flexible text column (Customer) absorbs spare width; fixed columns keep exact widths.
 - Orders table: currently frozen pending user's planned changes.
 - Email page: inbox-style list, no column header row; checkbox → star → priority marker → from name → subject → date → trash. Date format "MMM DD"; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
@@ -39,6 +39,7 @@
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
 - Recurring alignment issues traced to width mismatches between header and data-row cells — fix by sharing exact width classes per column.
 - Theme has an existing aqua palette; use it for table striping/borders/hover rather than adding colors.
+- Delete button restyle (user-requested): outlined + slightly raised (permanent outline, shadow + hover lift).
 - Global `.bolt/prompt` instructions exist (beautiful production-worthy design, JSX + Tailwind, Lucide React icons only).
 
 ## Open questions & assumptions
@@ -47,6 +48,6 @@
 - Open: whether to wire calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Open: user's planned Orders table changes; Invoices table direction.
 - Open: whether striping tint (aqua-50 vs aqua-100) is acceptable once applied.
-- Assuming uniform aqua hover, vertical column dividers, and labeled delete-button pattern apply to future table pages, not just Quotes.
+- Assuming uniform aqua hover, vertical column dividers, and the outlined/raised delete-button pattern apply to future table pages, not just Quotes.
 - Assuming priority/starring persist per-session.
 - Unknown: full page inventory beyond Quotes, Orders, Inquiries, Email.
