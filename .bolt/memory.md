@@ -15,7 +15,9 @@
 
 - Table pages: consistent table-grid layout.
   - Row/header padding: `px-4 py-2`; column gap: `space-x-4`; ID columns ~160px; actions columns ~80px.
+  - Header and data-row column widths must match exactly per column (mismatched widths, e.g. header w-44 vs row w-40, shifts later columns out of alignment with titles).
   - Checkbox selection columns, clickable ID/link columns, delete button last.
+- Alignment rule (user-explicit): all column titles left-aligned; all column data left-aligned except the Total column, whose values are right-aligned within the column.
 - Quotes table target: Quote #, Customer, Due Date, Event Type, Status, Total; no Fulfillment or Event Date columns. Status badge left-aligned; Customer widened.
 - Orders table: currently frozen pending user's planned changes.
 - Email page: inbox-style list, no column header row; checkbox → star → priority marker → from name → subject → date → trash. Date format "MMM DD"; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
@@ -31,6 +33,7 @@
   - Internal due date is never shown to clients; client-facing surfaces show pickup/delivery date instead.
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
 - Email list simplified (no sublines, status column, or headings); priority filter via Select dropdown replaced checkboxes.
+- Recurring alignment issues traced to width mismatches between header and data-row cells — fix by sharing exact width classes per column.
 - Global `.bolt/prompt` instructions exist (beautiful production-worthy design, JSX + Tailwind, Lucide React icons only).
 
 ## Open questions & assumptions
