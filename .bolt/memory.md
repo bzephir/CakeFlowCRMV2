@@ -21,18 +21,19 @@
   - Uniform slightly deeper aqua hover on all rows.
 - Alignment rule (user-explicit): all column titles left-aligned; all data left-aligned except Total column, right-aligned.
 - Quotes table: Quote #, Customer, Due Date, Event Type, Status, Total, divided Actions column; Status badge left-aligned; Customer is the flexible column that absorbs spare width (truncate long names).
-- Delete button pattern: solid chip look — light fill inside a permanent thin outline, hover deepens fill one shade with lift + stronger shadow. Trash icon + word "Delete". Actions column widened to fit with a divider before it.
-  - Coral is the brand accent color family, used for: Create Quote button, checkboxes, Delete button, and the Rejected status badge (light coral background, dark coral text).
+- Sortable columns (planned for Orders): click title to toggle asc/desc; small up/down arrow adjacent to title text (keeps alignment). Per-column semantics: Order #/Customer/Event Type alphabetical; Due Date chronological (not text order); Status by pipeline order (Inquiry, Quoted, Confirmed, In Production, Completed, Cancelled); Total/Balance numeric. Null/missing values sort to bottom consistently. Sorting layers on top of search/status filters; changing sort resets pagination to page 1. Zebra striping re-renders against new order.
+- Delete button pattern: solid chip look — light fill inside a permanent thin outline, hover deepens fill one shade with lift + stronger shadow. Trash icon + word "Delete". Actions column widened with a divider before it.
+  - Coral is the brand accent color family: Create Quote button, checkboxes, Delete button, Rejected status badge (light coral background, dark coral text).
 - Space distribution: one flexible text column (Customer) absorbs spare width; fixed columns keep exact widths.
-- Orders table (approved direction): Order #, Customer, Due Date, Event Type, Status, Total, Balance, Actions. Paid and Next Payment columns removed. Same styling as Quotes: aqua striping, hover, dividers, coral Delete chip (replacing five icon buttons), Customer as flexible column, Total and Balance right-aligned. View/Edit/Send/Download quick-actions dropped pending confirmation.
+- Orders table (approved direction): Order #, Customer, Due Date, Event Type, Status, Total, Balance, Actions. Paid and Next Payment removed. Same styling as Quotes: aqua striping, hover, dividers, coral Delete chip, Customer as flexible column, Total and Balance right-aligned. View/Edit/Send/Download quick-actions dropped pending confirmation.
 - Email page: inbox-style list, no header row; checkbox → star → priority marker → from → subject → date → trash; unread bold. Priority marker: Lucide `bookmark` cycling gray outline → green → yellow → red. Select-all dropdown with Select and Show priority sections.
 - Dropdowns site-wide: left-aligned text, no funnel-icon padding.
 
 ## Decisions, constraints & rationale
 
 - Quotes "Amount" relabeled "Total" (matches Orders naming).
-- User requested Orders table rework to mirror Quotes (columns, styling, alignment, delete chip); implementation confirmed in plan.
-- Date format change to MM/DD/YYYY requested for the Orders table; scope for Quotes table not yet confirmed.
+- Sorting scoped to Orders first; whether Quotes gets sorting too is unanswered.
+- Date format change to MM/DD/YYYY requested for Orders; scope for Quotes not yet confirmed.
 - Data model correction (user-confirmed): dates are not a simple column swap.
   - Public inquiry form: required Event Date picker blocking unavailable dates.
   - Detailed order form: Event Date pre-filled from inquiry; separate fulfillment_type (pickup/delivery), pickup_or_delivery_date (due date), pickup_window (time range); address fields only for delivery.
@@ -41,16 +42,17 @@
 - "Unavailable dates" interpreted as days with an existing order event; user may revise to capacity limits.
 - Theme has an existing aqua palette; use it for table striping/borders/hover rather than adding colors.
 - Pink rejected as too dark; coral chosen as the brand accent.
-- Rejected status badge color must stay consistent across three places (Quotes table, quote detail, customer detail) — each keeps its own copy of the status color mapping; color changes require updating all three.
+- Rejected status badge color must stay consistent across three places (Quotes table, quote detail, customer detail) — each keeps its own status color mapping copy; changes require updating all three.
 
 ## Open questions & assumptions
 
+- Open: whether Quotes table also gets column sorting in this pass.
 - Open: whether dropping Orders row icon buttons (View/Edit/Send/Download) in favor of Delete-only chip is approved.
-- Open: whether MM/DD/YYYY date format applies to Quotes table too or Orders only.
+- Open: whether MM/DD/YYYY applies to Quotes table too or Orders only.
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
 - Open: wiring calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Open: Invoices table direction.
-- Open: confirmation on coral Delete button and Rejected badge looks once applied (awaiting user feedback).
-- Assuming the filled/raised delete-button pattern, aqua hover, and vertical dividers apply to future table pages.
+- Open: confirmation on coral Delete button and Rejected badge looks once applied.
+- Assuming the filled/raised delete-button pattern, aqua hover, vertical dividers, and sortable columns apply to future table pages.
 - Assuming priority/starring persist per-session.
 - Unknown: full page inventory beyond Quotes, Orders, Inquiries, Email.
