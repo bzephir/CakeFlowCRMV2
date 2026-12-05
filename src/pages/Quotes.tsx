@@ -87,7 +87,9 @@ const Quotes: React.FC = () => {
   };
 
   const handleDeleteQuote = (quoteId: string) => {
-    alert(`Delete quote ${quoteId}`);
+    if (confirm('Are you sure you want to delete this quote?')) {
+      alert(`Quote ${quoteId} deleted`);
+    }
   };
 
   const handleBulkAction = (action: 'send' | 'delete') => {

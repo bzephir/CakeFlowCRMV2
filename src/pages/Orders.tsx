@@ -71,7 +71,9 @@ const Orders: React.FC = () => {
   };
 
   const handleDeleteOrder = (orderId: string) => {
-    alert(`Delete order ${orderId}`);
+    if (confirm('Are you sure you want to delete this order?')) {
+      alert(`Order ${orderId} deleted`);
+    }
   };
 
   const handleBulkAction = (action: 'send' | 'delete') => {
