@@ -13,10 +13,10 @@
 ## Visual design & UX direction
 
 - Table pages: consistent table-grid layout; **all columns static/fixed-width** — no flexible columns anywhere.
-  - **Shared width standard across Quotes, Orders, Invoices** (verified type check + production build): number columns (Quote/Order/Invoice #) **128px**; Due Date **112px**; Event Type **112px**; Status **128px**; Total **96px**; extra money columns **112px**; Actions **112px**.
-  - **Customer column is the largest: 550px** on all three pages, sized to fit longest "First Last" name (35 + 35 chars plus space) on one line; all slack goes to Customer.
-  - Name inputs capped at **35 characters each** (first/last) on public inquiry form and internal customer form.
-  - Each table's total width recalculated to exact column sum — frames and zebra stripes end precisely at last column; less horizontal scrolling than before (most noticeable on Invoices).
+  - **Shared width standard across Quotes, Orders, Invoices**: number columns (Quote/Order/Invoice #) **128px**; Due Date **112px**; Event Type **112px**; Status **128px**; Total **96px**; extra money columns **112px**; Actions **112px**.
+  - **Customer column: 300px** on all three pages (supersedes prior 550px — user found it "crazy big"). Wide enough for ~40 chars; longer names clip with ellipsis ("..."), nothing wraps.
+  - Each table's total width recalculated to exact column sum — frames and zebra stripes end precisely at last column. With 300px Customer, Quotes fits most screens without scrolling; Invoices ~1,600px.
+  - Name inputs still capped at **35 characters each** (first/last) on public inquiry form and internal customer form.
   - Tables wider than the window scroll as a unit (single horizontal scrollbar).
   - Checkbox selection columns, clickable ID/link columns, delete last; outer border plus header bottom border.
   - Zebra striping in pale muted aqua (aqua-50; aqua-100 fallback), odd rows white; light-gray vertical column dividers; uniform deeper aqua hover; right-aligned money columns with small gap before divider.
@@ -35,7 +35,7 @@
 
 ## Decisions, constraints & rationale
 
-- **Column widths fully standardized (supersedes prior 700px Customer / 45-char cap)**: Customer 550px with 35-char-per-field name caps on both forms; number columns unified at 128px (previously Invoice/Quote # were 160px); each table width = exact column total. Customer absorbs all extra width; no other column got slack.
+- **Customer column 300px (supersedes 550px after user pushback that tables looked bloated)**; extreme names clip via ellipsis rather than stretching layout. All other column widths unchanged; table width = exact column sum.
 - All table columns un-shrinkable; horizontal scroll handles narrow screens.
 - "Are you sure?" delete confirmation is the standard pattern on Quotes, Orders, Invoices.
 - Toolbar finalized: search kept, status dropdown removed — filtering lives in column menus. Quotes "Amount" relabeled "Total". MM/DD/YYYY across Orders, Quotes, Invoices.
@@ -44,12 +44,13 @@
   - Detailed order form: Event Date pre-filled from inquiry; fulfillment_type (pickup/delivery), pickup_or_delivery_date (due date), pickup_window (time range); address fields only for delivery.
   - Orders table stores event_date, pickup_or_delivery_date, pickup_window separately; plus internal due_date defaulting to pickup_or_delivery_date, driving calendar/tasks/workflow automations; never shown to clients.
 - "Unavailable dates" = days with an existing order event; user may revise to capacity limits.
-- Aqua palette used for striping/borders/hover. Pink rejected; coral chosen as brand accent. Rejected status badge color consistent across Quotes table, quote detail, customer detail (each keeps its own color-mapping copy).
+- Aqua palette used for striping/borders/hover. Pink rejected; coral chosen as brand accent. Rejected status badge color consistent across Quotes table, quote detail, customer detail.
 - Event type normalization fixed via script across rows, filter menus, display pages; customer pages use their own types (out of scope).
 
 ## Open questions & assumptions
 
 - Open: whether restored search should also match customer email (it previously did; column menus don't).
+- Open: whether 300px Customer width feels right in practice — user may ask to dial it in after seeing it.
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
 - Open: wiring calendar/tasks/workflow automations to internal due date in same pass or follow-up.
 - Assuming fixed-width columns, paired widths, aqua hover, vertical dividers, column menus, sortable columns, delete-only chip with confirmation, and MM/DD/YYYY apply to future table pages; priority/starring persist per-session.
