@@ -731,7 +731,7 @@ return (
                           </div>
                           <div className="flex items-center">
                             <Package className="h-4 w-4 mr-2 text-gray-400" />
-                            {order.eventType}
+                            <span className="capitalize">{order.eventType}</span>
                           </div>
                           <div className="flex items-center">
                             <DollarSign className="h-4 w-4 mr-2 text-gray-400" />
@@ -787,7 +787,7 @@ return (
                           </div>
                           <div className="flex items-center">
                             <Package className="h-4 w-4 mr-2 text-gray-400" />
-                            {quote.eventType}
+                            <span className="capitalize">{quote.eventType}</span>
                           </div>
                           <div className="flex items-center">
                             <DollarSign className="h-4 w-4 mr-2 text-gray-400" />

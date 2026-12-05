@@ -355,7 +355,7 @@ const Invoices: React.FC = () => {
                     <span className="text-sm font-medium text-gray-700">{invoice.firstName} {invoice.lastName}</span>
                   </div>
                   <div className="w-24 text-left">
-                    <span className="text-sm text-gray-700">{invoice.eventType}</span>
+                    <span className="text-sm text-gray-700 capitalize">{invoice.eventType}</span>
                   </div>
                   <div className="w-24 text-right">
                     <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.total)}</span>

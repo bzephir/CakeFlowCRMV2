@@ -538,7 +538,7 @@ const Customers: React.FC = () => {
                                         </div>
                                         <div className="text-sm text-gray-600">
                                           <div className="flex items-center justify-between">
-                                            <span>{order.eventType}</span>
+                                            <span className="capitalize">{order.eventType}</span>
                                             <span className="font-medium">{formatCurrency(order.total)}</span>
                                           </div>
                                           <div className="flex items-center text-xs text-gray-500 mt-1">
@@ -572,7 +572,7 @@ const Customers: React.FC = () => {
                                         </div>
                                         <div className="text-sm text-gray-600">
                                           <div className="flex items-center justify-between">
-                                            <span>{quote.eventType}</span>
+                                            <span className="capitalize">{quote.eventType}</span>
                                             <span className="font-medium">{formatCurrency(quote.total)}</span>
                                           </div>
                                           <div className="flex items-center text-xs text-gray-500 mt-1">

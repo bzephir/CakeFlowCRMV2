@@ -1000,7 +1000,7 @@ export const mockOrdersList: MockOrder[] = [
     customerName: 'Sophia Chen',
     eventDate: '2025-04-12',
     eventTime: '13:00',
-    eventType: 'Wedding',
+    eventType: 'wedding',
     status: 'confirmed',
     items: ['4-Tier Wedding Cake', 'Groom\'s Cake', 'Wedding Favors (100)', 'Dessert Station'],
     subtotal: 850.00,
@@ -1038,7 +1038,7 @@ export const mockOrdersList: MockOrder[] = [
     customerName: 'Global Tech Solutions',
     eventDate: '2025-03-05',
     eventTime: '10:30',
-    eventType: 'Corporate',
+    eventType: 'corporate',
     status: 'quoted',
     items: ['Corporate Logo Cake', 'Branded Cupcakes (120)', 'Coffee & Pastry Station'],
     subtotal: 680.00,
@@ -1132,7 +1132,7 @@ export const mockOrdersList: MockOrder[] = [
     customerName: 'Amanda Foster',
     eventDate: '2025-07-19',
     eventTime: '17:30',
-    eventType: 'Wedding',
+    eventType: 'wedding',
     status: 'completed',
     items: ['5-Tier Wedding Cake', 'Groom\'s Cake', 'Dessert Bar', 'Late Night Snacks'],
     subtotal: 1250.00,
@@ -1170,7 +1170,7 @@ export const mockOrdersList: MockOrder[] = [
     customerName: 'Innovation Labs Inc',
     eventDate: '2025-01-25',
     eventTime: '16:00',
-    eventType: 'Corporate Event',
+    eventType: 'corporate',
     status: 'in-production',
     items: ['Company Anniversary Cake', 'Milestone Celebration Cupcakes (80)', 'Corporate Branded Cookies (60)'],
     subtotal: 520.00,
@@ -1571,7 +1571,7 @@ export const mockQuotesList = [
     status: 'sent',
     eventDate: '2025-06-15',
     dueDate: '2025-06-08',
-    eventType: 'Wedding',
+    eventType: 'wedding',
     fulfillmentType: 'delivery' as 'pickup' | 'delivery',
     deliveryTime: '16:00'
   },
@@ -1585,7 +1585,7 @@ export const mockQuotesList = [
     status: 'accepted',
     eventDate: '2025-01-16',
     dueDate: '2025-01-09',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '15:30'
   },
@@ -1599,7 +1599,7 @@ export const mockQuotesList = [
     status: 'sent',
     eventDate: '2025-01-18',
     dueDate: '2025-01-11',
-    eventType: 'Corporate',
+    eventType: 'corporate',
     fulfillmentType: 'delivery' as 'pickup' | 'delivery',
     deliveryTime: '16:00'
   },
@@ -1613,7 +1613,7 @@ export const mockQuotesList = [
     status: 'rejected',
     eventDate: '2025-01-18',
     dueDate: '2025-01-11',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'delivery' as 'pickup' | 'delivery',
     deliveryTime: '18:30'
   },
@@ -1627,7 +1627,7 @@ export const mockQuotesList = [
     status: 'expired',
     eventDate: '2025-01-20',
     dueDate: '2025-01-13',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '11:00'
   },
@@ -1641,7 +1641,7 @@ export const mockQuotesList = [
     status: 'accepted',
     eventDate: '2024-12-28',
     dueDate: '2024-12-21',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '13:00'
   },
@@ -1655,7 +1655,7 @@ export const mockQuotesList = [
     status: 'sent',
     eventDate: '2024-12-22',
     dueDate: '2024-12-15',
-    eventType: 'Wedding',
+    eventType: 'wedding',
     fulfillmentType: 'delivery' as 'pickup' | 'delivery',
     deliveryTime: '17:00'
   },
@@ -1669,7 +1669,7 @@ export const mockQuotesList = [
     status: 'expired',
     eventDate: '2024-12-18',
     dueDate: '2024-12-11',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '15:00'
   },
@@ -1683,7 +1683,7 @@ export const mockQuotesList = [
     status: 'accepted',
     eventDate: '2024-12-12',
     dueDate: '2024-12-05',
-    eventType: 'Corporate',
+    eventType: 'corporate',
     fulfillmentType: 'delivery' as 'pickup' | 'delivery',
     deliveryTime: '09:00'
   },
@@ -1697,7 +1697,7 @@ export const mockQuotesList = [
     status: 'sent',
     eventDate: '2024-12-08',
     dueDate: '2024-12-01',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '19:00'
   },
@@ -1711,7 +1711,7 @@ export const mockQuotesList = [
     status: 'draft',
     eventDate: '2024-12-02',
     dueDate: '2024-11-25',
-    eventType: 'Celebration',
+    eventType: 'celebration',
     fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '10:30'
   }

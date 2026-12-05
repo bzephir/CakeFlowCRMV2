@@ -55,7 +55,7 @@ const CreateProductionJob: React.FC = () => {
             </div>
             <div>
               <span className="text-blue-600">Event Type:</span>
-              <span className="ml-2 font-medium text-blue-900">{orderData.eventType}</span>
+              <span className="ml-2 font-medium text-blue-900 capitalize">{orderData.eventType}</span>
             </div>
           </div>
         </div>

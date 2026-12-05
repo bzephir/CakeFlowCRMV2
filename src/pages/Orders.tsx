@@ -469,7 +469,7 @@ const Orders: React.FC = () => {
                   className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
               </div>
-              {columnHeader('id', 'Order #', 'w-40', <>
+              {columnHeader('id', 'Order #', 'w-32', <>
                 {sortMenuSection('id')}
                 {textMenuSection('id', 'Contains...')}
                 {clearAllMenuSection('id')}
@@ -548,7 +548,7 @@ const Orders: React.FC = () => {
                       className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-40 border-r border-gray-200">
+                  <div className="w-32 border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewOrder(order.id)}>
                       {order.id}
                     </span>
