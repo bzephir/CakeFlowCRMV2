@@ -21,7 +21,7 @@
   - Uniform slightly deeper aqua hover on all rows.
 - Alignment: all column titles and data left-aligned except Total/Balance, right-aligned.
 - Quotes table: Quote #, Customer, Due Date, Event Type, Status, Total, divided Actions column; Status badge left-aligned; Customer is the flexible column that absorbs spare width (truncate long names).
-- Toolbar above Quotes and Orders tables: Create button only — no search box, no status dropdown (removed per user). Column three-dots menus are the sole sort/filter mechanism.
+- Toolbar above Quotes and Orders tables (revised): search box restored on the left, Create button on the right — status dropdown removed. Must have clear breathing room below the dark page-title bar (was flush/touching).
 - Three-dots column menus on Quotes and Orders: icon top-right inside title cell, subtle until hover; one dropdown at a time, opens leftward from right edge; click-outside closes.
   - Sort section (Ascending / Descending / Clear, coral checkmark on active); Filter section — Status list (pipeline order), Event Type list, Due Date windows (Next 7/14/30 days, Any), or type-to-narrow "contains" filter for IDs, Customer, Total, Balance.
   - Coral dot on filtered columns; "Clear all filters" link per column. Filter/sort changes reset pagination to page 1.
@@ -35,7 +35,7 @@
 
 ## Decisions, constraints & rationale
 
-- Top-of-page search box and status dropdown removed from both Quotes and Orders (user request); status/type filtering consolidated into column menus, eliminating the two-places-to-filter overlap. Summary cards and empty-state messages now reference column filters only; unused search wiring removed.
+- Toolbar finalized per user reversal: search box is kept (user said "you can keep the search"), status dropdown still removed — status/type filtering lives in column menus. Toolbar spacing fix needed: it sat flush against the page-title bar; add gap on both Quotes and Orders.
 - Quotes "Amount" relabeled "Total"; column menus confirmed for both Quotes and Orders.
 - MM/DD/YYYY requested for Orders; Quotes scope unconfirmed.
 - Data model (user-confirmed): dates are not a simple column swap.
@@ -50,7 +50,7 @@
 
 ## Open questions & assumptions
 
-- Open: removed search box previously matched customer email, which column menus don't — whether to add email to the Customer type-to-narrow filter.
+- Open: whether the restored search should also match customer email (it previously did; column menus don't).
 - Open: whether dropping Orders row icon buttons (View/Edit/Send/Download) in favor of Delete-only chip is approved.
 - Open: whether MM/DD/YYYY applies to Quotes table too.
 - Open: definition of "blocked/unavailable" dates (one event = full day vs. capacity limit).
