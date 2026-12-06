@@ -2,9 +2,22 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { mockOrdersList } from '../data/mockData';
-import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
 import { generateDocumentNumber } from '../utils/documentNumbering';
-import { Plus, Search, Filter, Eye, CreditCard as Edit, Mail, Trash2, Download, Calendar, Copy, FileText, Clock, CheckCircle2, XCircle, AlertCircle, ArrowRightCircle, Package, Truck, DollarSign, TrendingUp, CircleDollarSign, Hourglass } from 'lucide-react';
+import { Plus, Search, Mail, Trash2, FileText, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, MoreVertical, Check } from 'lucide-react';
+
+type SortKey = 'id' | 'customerName' | 'dueDate' | 'eventType' | 'status' | 'total' | 'balance';
+type SortDirection = 'asc' | 'desc';
+type DueDateFilter = 'all' | '7' | '14' | '30';
+
+const STATUS_ORDER: Record<string, number> = {
+  inquiry: 0,
+  quoted: 1,
+  confirmed: 2,
+  'in-production': 3,
+  completed: 4,
+  cancelled: 5,
+};
 
 const Orders: React.FC = () => {
   const navigate = useNavigate();
@@ -13,6 +26,12 @@ const Orders: React.FC = () => {
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>(null);
+  const [eventTypeFilter, setEventTypeFilter] = useState('all');
+  const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all');
+  const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customerName: '', total: '', balance: '' });
 
   // Use centralized mock data
   const orders = mockOrdersList;
@@ -51,26 +70,10 @@ const Orders: React.FC = () => {
     navigate('/orders/new', { state: { orderNumber: newOrderNumber } });
   };
 
-  const handleEditOrder = (orderId: string) => {
-    navigate(`/orders/${orderId}/edit`);
-  };
-
-  const handleSendOrder = (orderId: string) => {
-    alert(`Email order ${orderId} to customer`);
-  };
-
-  const handleDownloadOrder = (orderId: string) => {
-    alert(`Download order ${orderId} as PDF`);
-  };
-
-  const handleDuplicateOrder = (orderId: string) => {
-    const newOrderNumber = generateDocumentNumber('order');
-    console.log('Duplicating order with new number:', newOrderNumber);
-    alert(`Duplicate order ${orderId} as ${newOrderNumber}`);
-  };
-
   const handleDeleteOrder = (orderId: string) => {
-    alert(`Delete order ${orderId}`);
+    if (confirm('Are you sure you want to delete this order?')) {
+      alert(`Order ${orderId} deleted`);
+    }
   };
 
   const handleBulkAction = (action: 'send' | 'delete') => {
@@ -102,13 +105,186 @@ const Orders: React.FC = () => {
     }
   };
 
-  // Filter orders based on search term and status filter
+  // Filter orders based on search, status, and per-column filters
+  const eventTypes = Array.from(new Set(orders.map(o => o.eventType)));
+
   const filteredOrders = orders.filter(order => {
     const matchesSearch = order.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          order.id.includes(searchTerm);
     const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesEventType = eventTypeFilter === 'all' || order.eventType === eventTypeFilter;
+
+    let matchesDueDate = true;
+    if (dueDateFilter !== 'all') {
+      const due = new Date((order as any).dueDate || order.eventDate);
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const end = new Date(startOfToday);
+      end.setDate(end.getDate() + parseInt(dueDateFilter, 10));
+      matchesDueDate = !isNaN(due.getTime()) && due >= startOfToday && due <= end;
+    }
+
+    const matchesText = (key: string, value: string) => {
+      const t = textFilters[key];
+      return !t || value.toLowerCase().includes(t.toLowerCase());
+    };
+    const matchesId = matchesText('id', order.id);
+    const matchesCustomer = matchesText('customerName', order.customerName);
+    const matchesTotal = matchesText('total', `${formatCurrency(order.total)} ${order.total}`);
+    const matchesBalance = matchesText('balance', `${formatCurrency(order.balance || 0)} ${order.balance ?? 0}`);
+
+    return matchesSearch && matchesStatus && matchesEventType && matchesDueDate &&
+      matchesId && matchesCustomer && matchesTotal && matchesBalance;
   });
+
+  const sortedOrders = useMemo(() => {
+    if (!sortConfig) return filteredOrders;
+    const { key, direction } = sortConfig;
+    const val = (o: typeof orders[number]): string | number | null => {
+      switch (key) {
+        case 'id': return o.id;
+        case 'customerName': return o.customerName.toLowerCase();
+        case 'dueDate': {
+          const t = new Date((o as any).dueDate || o.eventDate).getTime();
+          return isNaN(t) ? null : t;
+        }
+        case 'eventType': return (o.eventType || '').toLowerCase();
+        case 'status': return STATUS_ORDER[o.status] ?? 99;
+        case 'total': return o.total;
+        case 'balance': return o.balance ?? null;
+      }
+    };
+    return [...filteredOrders].sort((a, b) => {
+      const av = val(a);
+      const bv = val(b);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
+      return direction === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredOrders, sortConfig]);
+
+  const handleSort = (key: SortKey, direction: SortDirection) => {
+    setSortConfig({ key, direction });
+    setCurrentPage(1);
+    setOpenMenu(null);
+  };
+
+  const filterActiveFor = (key: string): boolean => {
+    switch (key) {
+      case 'status': return statusFilter !== 'all';
+      case 'eventType': return eventTypeFilter !== 'all';
+      case 'dueDate': return dueDateFilter !== 'all';
+      case 'id': return !!textFilters.id;
+      case 'customerName': return !!textFilters.customerName;
+      case 'total': return !!textFilters.total;
+      case 'balance': return !!textFilters.balance;
+      default: return false;
+    }
+  };
+
+  const clearColumnFilter = (key: string) => {
+    switch (key) {
+      case 'status': setStatusFilter('all'); break;
+      case 'eventType': setEventTypeFilter('all'); break;
+      case 'dueDate': setDueDateFilter('all'); break;
+      case 'id': setTextFilters(prev => ({ ...prev, id: '' })); break;
+      case 'customerName': setTextFilters(prev => ({ ...prev, customerName: '' })); break;
+      case 'total': setTextFilters(prev => ({ ...prev, total: '' })); break;
+      case 'balance': setTextFilters(prev => ({ ...prev, balance: '' })); break;
+    }
+    setCurrentPage(1);
+  };
+
+  const sortMenuSection = (key: SortKey) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Sort</p>
+      <button onClick={() => handleSort(key, 'asc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Ascending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'asc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => handleSort(key, 'desc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Descending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'desc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => { if (sortConfig?.key === key) setSortConfig(null); setCurrentPage(1); }} className="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-50">
+        Clear
+      </button>
+    </div>
+  );
+
+  const optionsMenuSection = (
+    title: string,
+    options: { value: string; label: string }[],
+    current: string,
+    onPick: (value: string) => void
+  ) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">{title}</p>
+      {options.map(option => (
+        <button
+          key={option.value}
+          onClick={() => { onPick(option.value); setCurrentPage(1); }}
+          className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+        >
+          <span>{option.label}</span>
+          {current === option.value && <Check className="h-3.5 w-3.5 text-coral-600" />}
+        </button>
+      ))}
+    </div>
+  );
+
+  const textMenuSection = (key: string, placeholder: string) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Filter</p>
+      <div className="px-3 py-1">
+        <input
+          type="text"
+          value={textFilters[key] || ''}
+          onChange={(e) => { setTextFilters(prev => ({ ...prev, [key]: e.target.value })); setCurrentPage(1); }}
+          placeholder={placeholder}
+          className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:border-coral-500"
+        />
+      </div>
+    </div>
+  );
+
+  const clearAllMenuSection = (key: string) => (
+    <div className="py-1">
+      <button onClick={() => clearColumnFilter(key)} className="w-full px-3 py-1.5 text-left text-sm text-coral-600 hover:bg-gray-50">
+        Clear all filters
+      </button>
+    </div>
+  );
+
+  const columnHeader = (key: string, label: string, widthClass: string, menuContent: React.ReactNode) => (
+    <div className={`${widthClass} shrink-0 text-left border-r border-gray-200 pr-2 group`}>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
+        <div className="relative">
+          <button
+            onClick={() => setOpenMenu(openMenu === key ? null : key)}
+            className={`p-0.5 rounded transition-colors ${filterActiveFor(key) ? 'text-coral-600' : 'text-gray-400 group-hover:text-gray-600'}`}
+            title={`Sort or filter ${label}`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          {filterActiveFor(key) && (
+            <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-coral-500 pointer-events-none"></span>
+          )}
+          {openMenu === key && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />
+              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-20 text-left">
+                {menuContent}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   const orderStats = useMemo(() => {
     const total = filteredOrders.length;
@@ -140,28 +316,19 @@ const Orders: React.FC = () => {
     };
   }, [filteredOrders]);
 
-  const handleSummaryFilter = (status: string) => {
-    if (statusFilter === status) {
-      setStatusFilter('all');
-    } else {
-      setStatusFilter(status);
-    }
-  };
-
   // Pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentOrders = filteredOrders.slice(indexOfFirstItem, indexOfLastItem);
+  const currentOrders = sortedOrders.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
 
   return (
-     <div className="p-6">
-  <Header title="Orders" icon={FileText} /> 
-      <div className="p-6">
+    <div className="p-6">
+      <Header title="Orders" icon={FileText} />
         {/* Actions Bar */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-4">
           <div className="flex flex-col sm:flex-row gap-4 flex-1">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -172,33 +339,14 @@ const Orders: React.FC = () => {
                 placeholder="Search orders..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
+                className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
               />
-            </div>
-            
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Filter className="h-4 w-4 text-gray-400" />
-              </div>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="block w-full sm:w-48 pl-10 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
-              >
-                <option value="all">All Statuses</option>
-                <option value="inquiry">Inquiry</option>
-                <option value="quoted">Quoted</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="in-production">In Production</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
             </div>
           </div>
           
           <button
             onClick={handleCreateOrder}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-all"
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-offset-2 transition-all"
           >
             <Plus className="h-4 w-4 mr-2" />
             Create Order
@@ -272,14 +420,14 @@ const Orders: React.FC = () => {
             </span>
             <button 
               onClick={() => handleBulkAction('send')}
-              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
             >
               <Mail className="h-3 w-3 mr-1" />
               Send
             </button>
             <button 
               onClick={() => handleBulkAction('delete')}
-              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
             >
               <Trash2 className="h-3 w-3 mr-1" />
               Delete
@@ -288,138 +436,139 @@ const Orders: React.FC = () => {
         )}
 
         {/* Orders Header */}
+        <div className="overflow-x-auto">
         <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-          <div className="flex items-center justify-between px-4 py-2">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
             <div className="flex items-center space-x-4 flex-1">
-              <div className="w-10 flex justify-center">
+              <div className="w-8 shrink-0 flex justify-center">
                 <input
                   type="checkbox"
                   checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0}
                   onChange={toggleSelectAll}
-                  className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                  className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
               </div>
-              <div className="w-28">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Order #</span>
-              </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Date</span>
-              </div>
-              <div className="w-36 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
-              </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Due</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Next Payment</span>
-              </div>
-              <div className="w-32 text-center">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
-              </div>
+              {columnHeader('id', 'Order #', 'w-32', <>
+                {sortMenuSection('id')}
+                {textMenuSection('id', 'Contains...')}
+                {clearAllMenuSection('id')}
+              </>)}
+              {columnHeader('customerName', 'Customer', 'flex-1 min-w-[200px]', <>
+                {sortMenuSection('customerName')}
+                {textMenuSection('customerName', 'Contains...')}
+                {clearAllMenuSection('customerName')}
+              </>)}
+              {columnHeader('dueDate', 'Due Date', 'w-28', <>
+                {sortMenuSection('dueDate')}
+                {optionsMenuSection('Show due in', [
+                  { value: 'all', label: 'Any date' },
+                  { value: '7', label: 'Next 7 days' },
+                  { value: '14', label: 'Next 14 days' },
+                  { value: '30', label: 'Next 30 days' },
+                ], dueDateFilter, (v) => setDueDateFilter(v as DueDateFilter))}
+                {clearAllMenuSection('dueDate')}
+              </>)}
+              {columnHeader('eventType', 'Event Type', 'w-28', <>
+                {sortMenuSection('eventType')}
+                {optionsMenuSection('Event type', [
+                  { value: 'all', label: 'All types' },
+                  ...eventTypes.map(t => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) })),
+                ], eventTypeFilter, (v) => setEventTypeFilter(v))}
+                {clearAllMenuSection('eventType')}
+              </>)}
+              {columnHeader('status', 'Status', 'w-32', <>
+                {sortMenuSection('status')}
+                {optionsMenuSection('Status', [
+                  { value: 'all', label: 'All statuses' },
+                  { value: 'inquiry', label: 'Inquiry' },
+                  { value: 'quoted', label: 'Quoted' },
+                  { value: 'confirmed', label: 'Confirmed' },
+                  { value: 'in-production', label: 'In Production' },
+                  { value: 'completed', label: 'Completed' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                ], statusFilter, (v) => setStatusFilter(v))}
+                {clearAllMenuSection('status')}
+              </>)}
+              {columnHeader('total', 'Total', 'w-24', <>
+                {sortMenuSection('total')}
+                {textMenuSection('total', 'Contains...')}
+                {clearAllMenuSection('total')}
+              </>)}
+              {columnHeader('balance', 'Balance', 'w-28', <>
+                {sortMenuSection('balance')}
+                {textMenuSection('balance', 'Contains...')}
+                {clearAllMenuSection('balance')}
+              </>)}
             </div>
-            <div className="w-44">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
+            <div className="w-28 pl-3 shrink-0">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
             </div>
           </div>
         </div>
 
         {/* Orders List */}
         <div className="space-y-0">
-          {currentOrders.map((order) => (
-            <div key={order.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
+          {currentOrders.map((order, index) => {
+            const dueDate = new Date((order as any).dueDate || order.eventDate);
+            const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
+            const isStriped = index % 2 === 1;
+
+            return (
+            <div key={order.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 ${
+              isStriped ? 'bg-aqua-50' : 'bg-white'
+            }`}>
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-10 flex justify-center">
+                  <div className="w-8 shrink-0 flex justify-center">
                     <input
                       type="checkbox"
                       checked={selectedOrders.includes(order.id)}
                       onChange={() => toggleSelectOrder(order.id)}
-                      className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                      className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-28">
-                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600" onClick={() => handleViewOrder(order.id)}>
+                  <div className="w-32 shrink-0 border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewOrder(order.id)}>
                       {order.id}
                     </span>
                   </div>
-                  <div className="w-24 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(order.eventDate)}</span>
+                  <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 truncate block">{order.customerName}</span>
                   </div>
-                  <div className="w-36 text-left">
-                    <span className="text-sm font-medium text-gray-700">{order.customerName}</span>
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-24 text-left">
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
                     <span className="text-sm text-gray-700 capitalize">{order.eventType}</span>
                   </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total)}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total - (order.balance || 0))}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.balance || 0)}</span>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(order.eventDate)}</span>
-                  </div>
-                  <div className="w-32 flex justify-center">
+                  <div className="w-32 shrink-0 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
                       {getStatusIcon(order.status)}
                       {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace('-', ' ')}
                     </span>
                   </div>
+                  <div className="w-24 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.total)}</span>
+                  </div>
+                  <div className="w-28 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(order.balance || 0)}</span>
+                  </div>
                 </div>
-                <div className="w-44 flex justify-end space-x-2">
-                  <button
-                    onClick={() => handleViewOrder(order.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="View"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleEditOrder(order.id)}
-                    className="text-coral-600 hover:text-coral-900 transition-colors"
-                    title="Edit"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleSendOrder(order.id)}
-                    className="text-mint-600 hover:text-mint-900 transition-colors"
-                    title="Send"
-                  >
-                    <Mail className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDownloadOrder(order.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="Download"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
+                <div className="w-28 shrink-0 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteOrder(order.id)}
-                    className="text-pink-600 hover:text-pink-900 transition-colors"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete
                   </button>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
+        </div>
         </div>
 
         {/* No Results */}
@@ -480,7 +629,6 @@ const Orders: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 };

@@ -13,22 +13,19 @@ import {
 } from '../types/email';
 import { 
   Plus, 
-  Search, 
-  Filter, 
+  Search,
   Mail,
   Send,
   Archive,
   Trash2,
   Star,
-  StarOff,
+  Bookmark,
   Reply,
   Forward,
-  MoreHorizontal,
-  Paperclip,
   Clock,
   User,
-  AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   RefreshCw,
@@ -45,6 +42,7 @@ const EmailBox: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentFolder, setCurrentFolder] = useState<EmailFolder>(EmailFolder.INBOX);
   const [expandedEmailId, setExpandedEmailId] = useState<string | null>(null);
+  const [isSelectMenuOpen, setIsSelectMenuOpen] = useState(false);
   const [filters, setFilters] = useState<EmailFilters>({
     folder: EmailFolder.INBOX,
     status: 'all',
@@ -63,52 +61,11 @@ const EmailBox: React.FC = () => {
     { id: EmailFolder.TRASH, name: 'Trash', icon: Trash2, count: emails.filter(e => e.folder === EmailFolder.TRASH).length }
   ];
 
-  const getStatusColor = (status: EmailStatus) => {
-    switch (status) {
-      case EmailStatus.SENT: return 'bg-mint-100 text-mint-800';
-      case EmailStatus.RECEIVED: return 'bg-aqua-100 text-aqua-800';
-      case EmailStatus.DRAFT: return 'bg-gray-100 text-gray-800';
-      case EmailStatus.REPLIED: return 'bg-coral-100 text-coral-800';
-      case EmailStatus.FORWARDED: return 'bg-pink-100 text-pink-800';
-      case EmailStatus.ARCHIVED: return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getPriorityColor = (priority: EmailPriority) => {
-    switch (priority) {
-      case EmailPriority.URGENT: return 'bg-red-100 text-red-800';
-      case EmailPriority.HIGH: return 'bg-orange-100 text-orange-800';
-      case EmailPriority.NORMAL: return 'bg-gray-100 text-gray-800';
-      case EmailPriority.LOW: return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const formatDateTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
-    
-    if (diffInHours < 24) {
-      return date.toLocaleTimeString('en-US', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      });
-    } else if (diffInHours < 168) { // Less than a week
-      return date.toLocaleDateString('en-US', { 
-        weekday: 'short',
-        hour: '2-digit', 
-        minute: '2-digit' 
-      });
-    } else {
-      return date.toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric',
-        hour: '2-digit', 
-        minute: '2-digit' 
-      });
-    }
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric'
+    });
   };
 
   const handleComposeEmail = () => {
@@ -159,6 +116,41 @@ const EmailBox: React.FC = () => {
     ));
   };
 
+  const priorityCycle: EmailPriority[] = [EmailPriority.LOW, EmailPriority.NORMAL, EmailPriority.HIGH, EmailPriority.URGENT];
+
+  const getPriorityMarkerClass = (priority: EmailPriority) => {
+    switch (priority) {
+      case EmailPriority.URGENT: return 'text-red-500';
+      case EmailPriority.HIGH: return 'text-yellow-500';
+      case EmailPriority.NORMAL: return 'text-green-500';
+      default: return 'text-gray-400';
+    }
+  };
+
+  const getPriorityLabel = (priority: EmailPriority) => {
+    switch (priority) {
+      case EmailPriority.URGENT: return 'Urgent';
+      case EmailPriority.HIGH: return 'High priority';
+      case EmailPriority.NORMAL: return 'Normal priority';
+      default: return 'Low priority';
+    }
+  };
+
+  const PriorityMarker: React.FC<{ priority: EmailPriority; className?: string }> = ({ priority, className = 'h-4 w-4' }) => (
+    <Bookmark className={className} aria-hidden="true"
+      fill={priority === EmailPriority.LOW ? 'none' : 'currentColor'}
+    />
+  );
+
+  const handleCyclePriority = (id: string) => {
+    setEmails(prev => prev.map(email => {
+      if (email.id !== id) return email;
+      const currentIndex = priorityCycle.indexOf(email.priority);
+      const next = priorityCycle[(currentIndex + 1) % priorityCycle.length];
+      return { ...email, priority: next };
+    }));
+  };
+
   const handleMarkAsRead = (id: string) => {
     setEmails(prev => prev.map(email => 
       email.id === id ? { ...email, isRead: true } : email
@@ -189,18 +181,6 @@ const EmailBox: React.FC = () => {
     const email = emails.find(e => e.id === id);
     if (email && !email.isRead) {
       handleMarkAsRead(id);
-    }
-  };
-
-  const handleNavigateToLinkedRecord = (email: Email) => {
-    if (email.customerId) {
-      navigate(`/customers/${email.customerId}`);
-    } else if (email.orderId) {
-      navigate(`/orders/${email.orderId}`);
-    } else if (email.quoteId) {
-      navigate(`/quotes/${email.quoteId}`);
-    } else if (email.invoiceId) {
-      navigate(`/invoice/${email.invoiceId}`);
     }
   };
 
@@ -277,11 +257,9 @@ const EmailBox: React.FC = () => {
     const matchesFolder = email.folder === currentFolder;
     const matchesStatus = filters.status === 'all' || email.status === filters.status;
     const matchesPriority = filters.priority === 'all' || email.priority === filters.priority;
-    const matchesStarred = !filters.showStarredOnly || email.isStarred;
-    const matchesUnread = !filters.showUnreadOnly || !email.isRead;
     const matchesCustomer = filters.customerId === 'all' || email.customerId === filters.customerId;
 
-    return matchesSearch && matchesFolder && matchesStatus && matchesPriority && matchesStarred && matchesUnread && matchesCustomer;
+    return matchesSearch && matchesFolder && matchesStatus && matchesPriority && matchesCustomer;
   });
 
   // Sort emails by date (newest first)
@@ -420,49 +398,26 @@ const EmailBox: React.FC = () => {
                   placeholder="Search emails..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
+                  className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
                 />
               </div>
-              
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Filter className="h-4 w-4 text-gray-400" />
-                </div>
-                <select
-                  value={filters.priority}
-                  onChange={(e) => setFilters(prev => ({ ...prev, priority: e.target.value }))}
-                  className="block w-full sm:w-32 pl-10 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
-                >
-                  <option value="all">All Priority</option>
-                  {Object.values(EmailPriority).map(priority => (
-                    <option key={priority} value={priority}>
-                      {priority.charAt(0).toUpperCase() + priority.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
 
-              <div className="flex items-center space-x-4">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={filters.showStarredOnly}
-                    onChange={(e) => setFilters(prev => ({ ...prev, showStarredOnly: e.target.checked }))}
-                    className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
-                  />
-                  <span className="ml-2 text-sm text-gray-700">Starred Only</span>
-                </label>
-                
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={filters.showUnreadOnly}
-                    onChange={(e) => setFilters(prev => ({ ...prev, showUnreadOnly: e.target.checked }))}
-                    className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
-                  />
-                  <span className="ml-2 text-sm text-gray-700">Unread Only</span>
-                </label>
-              </div>
+              <select
+                  value={filters.priority === 'all' ? 'title' : filters.priority}
+                  onChange={(e) => setFilters(prev => ({ ...prev, priority: e.target.value }))}
+                  className="block w-full sm:w-32 pl-3 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:border-coral-500 text-sm"
+                >
+                  <option value="title" disabled hidden>Priority</option>
+                  <option value="all">None</option>
+                  <optgroup label="Priority">
+                    {Object.values(EmailPriority).map(priority => (
+                      <option key={priority} value={priority}>
+                        {priority.charAt(0).toUpperCase() + priority.slice(1)}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+
             </div>
             
             <div className="flex space-x-2">
@@ -534,30 +489,80 @@ const EmailBox: React.FC = () => {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-2 py-3 text-left">
-                      <input
-                        type="checkbox"
-                        checked={selectedEmails.length === filteredEmails.length && filteredEmails.length > 0}
-                        onChange={toggleSelectAll}
-                        className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
-                      />
-                    </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Email
-                    </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      {currentFolder === EmailFolder.SENT ? 'To' : 'From'}
-                    </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Subject
-                    </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
+                      <div className="flex items-center space-x-1 relative">
+                        <input
+                          type="checkbox"
+                          checked={selectedEmails.length === filteredEmails.length && filteredEmails.length > 0}
+                          onChange={toggleSelectAll}
+                          className="h-4 w-4 text-coral-600 border-gray-300 rounded"
+                        />
+                        <button
+                          onClick={() => setIsSelectMenuOpen(!isSelectMenuOpen)}
+                          className="p-0.5 text-gray-400 hover:text-gray-700 transition-colors"
+                          title="Selection and priority filter options"
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </button>
+                        {isSelectMenuOpen && (
+                          <div className="absolute left-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10 py-1">
+                            <div className="px-3 py-1 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                              Select
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSelectedEmails(filteredEmails.map(email => email.id));
+                                setIsSelectMenuOpen(false);
+                              }}
+                              className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              All
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedEmails([]);
+                                setIsSelectMenuOpen(false);
+                              }}
+                              className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              None
+                            </button>
+                            <div className="mt-1 px-3 py-1 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                              Show priority
+                            </div>
+                            <button
+                              onClick={() => {
+                                setFilters(prev => ({ ...prev, priority: 'all' }));
+                                setIsSelectMenuOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-1.5 text-sm flex items-center transition-colors ${
+                                filters.priority === 'all'
+                                  ? 'bg-coral-50 text-coral-900 font-medium'
+                                  : 'text-gray-700 hover:bg-gray-50'
+                              }`}
+                            >
+                              <PriorityMarker priority={filters.priority === 'all' ? EmailPriority.LOW : (filters.priority as EmailPriority)} className="h-3.5 w-4 mr-2 text-gray-300" />
+                              All priorities
+                            </button>
+                            {[EmailPriority.LOW, EmailPriority.NORMAL, EmailPriority.HIGH, EmailPriority.URGENT].map((priority) => (
+                              <button
+                                key={priority}
+                                onClick={() => {
+                                  setFilters(prev => ({ ...prev, priority }));
+                                  setIsSelectMenuOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-1.5 text-sm flex items-center transition-colors ${
+                                  filters.priority === priority
+                                    ? 'bg-coral-50 text-coral-900 font-medium'
+                                    : 'text-gray-700 hover:bg-gray-50'
+                                }`}
+                              >
+                                <PriorityMarker priority={priority} className={`h-3.5 w-4 mr-2 ${getPriorityMarkerClass(priority)}`} />
+                                {getPriorityLabel(priority)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </th>
                   </tr>
                 </thead>
@@ -569,102 +574,56 @@ const EmailBox: React.FC = () => {
                         !email.isRead ? 'bg-aqua-50' : ''
                       }`} onClick={() => handleToggleExpand(email.id)}>
                         <td className="px-2 py-4" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center space-x-2">
-                            <input
-                              type="checkbox"
-                              checked={selectedEmails.includes(email.id)}
-                              onChange={() => toggleSelectEmail(email.id)}
-                              className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
-                            />
-                            <button
-                              onClick={() => handleToggleStar(email.id)}
-                              className="text-gray-400 hover:text-yellow-500 transition-colors"
-                            >
-                              {email.isStarred ? (
-                                <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                              ) : (
-                                <StarOff className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
+                          <input
+                            type="checkbox"
+                            checked={selectedEmails.includes(email.id)}
+                            onChange={() => toggleSelectEmail(email.id)}
+                            className="h-4 w-4 text-coral-600 border-gray-300 rounded"
+                          />
                         </td>
-                        <td className="px-3 py-4">
-                          <div className="flex items-center space-x-2">
-                            {!email.isRead && (
-                              <div className="w-2 h-2 bg-aqua-500 rounded-full"></div>
-                            )}
-                            {email.priority !== EmailPriority.NORMAL && (
-                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(email.priority)}`}>
-                                {email.priority === EmailPriority.URGENT && <AlertCircle className="h-3 w-3 mr-1" />}
-                                {email.priority}
-                              </span>
-                            )}
-                            {email.attachments && email.attachments.length > 0 && (
-                              <Paperclip className="h-3 w-3 text-gray-400" />
-                            )}
-                          </div>
+                        <td className="px-2 py-4" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => handleToggleStar(email.id)}
+                            className={`transition-colors ${
+                              email.isStarred ? 'text-yellow-500' : 'text-gray-400 hover:text-yellow-500'
+                            }`}
+                            title={email.isStarred ? 'Unstar' : 'Star'}
+                          >
+                            <Star className={`h-4 w-4 ${email.isStarred ? 'fill-current' : ''}`} />
+                          </button>
                         </td>
-                        <td className="px-3 py-4">
-                          <div className="text-sm font-medium text-gray-900">
+                        <td className="px-2 py-4" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => handleCyclePriority(email.id)}
+                            className={`transition-colors hover:opacity-80 ${getPriorityMarkerClass(email.priority)}`}
+                            title={`${getPriorityLabel(email.priority)} — click to change`}
+                          >
+                            <PriorityMarker priority={email.priority} className="h-4 w-5" />
+                          </button>
+                        </td>
+                        <td className="px-3 py-4 whitespace-nowrap">
+                          <span className={`text-sm text-gray-900 ${!email.isRead ? 'font-semibold' : ''}`}>
                             {currentFolder === EmailFolder.SENT ? email.toName : email.fromName}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {currentFolder === EmailFolder.SENT ? email.toEmail : email.fromEmail}
-                          </div>
+                          </span>
                         </td>
                         <td className="px-3 py-4">
-                          <div className="text-sm text-gray-900 max-w-md truncate">
+                          <span className={`text-sm text-gray-900 ${!email.isRead ? 'font-semibold' : ''}`}>
                             {email.subject}
-                          </div>
-                          {email.customerName && (
-                            <div className="text-xs text-gray-500">
-                              Customer: {email.customerName}
-                            </div>
-                          )}
+                          </span>
                         </td>
-                        <td className="px-3 py-4">
-                          <div className="text-sm text-gray-900">
-                            {formatDateTime(email.sentAt || email.receivedAt || email.createdAt)}
-                          </div>
-                        </td>
-                        <td className="px-3 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(email.status)}`}>
-                            {email.status.replace('_', ' ')}
+                        <td className="px-3 py-4 whitespace-nowrap">
+                          <span className={`text-sm ${!email.isRead ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
+                            {formatDate(email.sentAt || email.receivedAt || email.createdAt)}
                           </span>
                         </td>
                         <td className="px-3 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-end space-x-1">
-                            <button 
-                              onClick={() => handleReplyEmail(email)}
-                              className="p-1 text-gray-400 hover:text-aqua-600 transition-colors"
-                              title="Reply"
-                            >
-                              <Reply className="h-4 w-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleToggleStar(email.id)}
-                              className="p-1 text-gray-400 hover:text-yellow-500 transition-colors"
-                              title="Star"
-                            >
-                              <Star className="h-4 w-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleMoveToFolder(email.id, EmailFolder.ARCHIVED)}
-                              className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
-                              title="Archive"
-                            >
-                              <Archive className="h-4 w-4" />
-                            </button>
-                            {(email.customerId || email.orderId || email.quoteId || email.invoiceId) && (
-                              <button 
-                                onClick={() => handleNavigateToLinkedRecord(email)}
-                                className="p-1 text-gray-400 hover:text-coral-600 transition-colors"
-                                title="View Linked Record"
-                              >
-                                <User className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
+                          <button
+                            onClick={() => handleDeleteEmail(email.id)}
+                            className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                            title="Move to Trash"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </td>
                       </tr>
 

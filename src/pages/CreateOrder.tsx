@@ -54,6 +54,14 @@ interface OrderFormData {
   customerInfo: Customer | null;
   eventDate: string;
   fulfillmentType: 'pickup' | 'delivery';
+  pickupOrDeliveryDate: string;
+  pickupWindowStart: string;
+  pickupWindowEnd: string;
+  deliveryAddress: string;
+  deliveryCity: string;
+  deliveryState: string;
+  deliveryZip: string;
+  dueDate: string;
   pickupTime: string;
   deliveryTime: string;
   eventTime: string;
@@ -166,6 +174,8 @@ const CreateOrder: React.FC = () => {
           customerInfo,
           eventDate: quote.eventDate,
           fulfillmentType: quote.fulfillmentType,
+          pickupOrDeliveryDate: quote.eventDate,
+          dueDate: quote.eventDate,
           pickupTime: quote.pickupTime || '',
           deliveryTime: quote.deliveryTime || '',
           eventTime: quote.eventTime || '',
@@ -191,6 +201,14 @@ const CreateOrder: React.FC = () => {
     customerInfo: null,
     eventDate: '',
     fulfillmentType: 'pickup',
+    pickupOrDeliveryDate: '',
+    pickupWindowStart: '',
+    pickupWindowEnd: '',
+    deliveryAddress: '',
+    deliveryCity: '',
+    deliveryState: '',
+    deliveryZip: '',
+    dueDate: '',
     pickupTime: '',
     deliveryTime: '',
     eventTime: '',
@@ -318,10 +336,18 @@ const CreateOrder: React.FC = () => {
       newErrors.eventType = 'Event type is required';
     }
     
-    if (formData.fulfillmentType === 'pickup' && !formData.pickupTime) {
-      newErrors.pickupTime = 'Pickup time is required';
+    if (formData.fulfillmentType === 'pickup' && !formData.pickupOrDeliveryDate) {
+      newErrors.pickupOrDeliveryDate = 'Pickup date is required';
     }
-    
+
+    if (formData.fulfillmentType === 'delivery' && !formData.pickupOrDeliveryDate) {
+      newErrors.pickupOrDeliveryDate = 'Delivery date is required';
+    }
+
+    if (formData.fulfillmentType === 'delivery' && !formData.deliveryAddress.trim()) {
+      newErrors.deliveryAddress = 'Delivery address is required';
+    }
+
     if (formData.fulfillmentType === 'delivery' && !formData.deliveryTime) {
       newErrors.deliveryTime = 'Delivery time is required';
     }
@@ -348,6 +374,15 @@ const CreateOrder: React.FC = () => {
         phone: formData.customerInfo?.phone || '',
         eventDate: formData.eventDate,
         fulfillmentType: formData.fulfillmentType,
+        pickupOrDeliveryDate: formData.pickupOrDeliveryDate,
+        pickupWindow: formData.pickupWindowStart && formData.pickupWindowEnd
+          ? `${formData.pickupWindowStart}-${formData.pickupWindowEnd}`
+          : '',
+        dueDate: formData.dueDate || formData.pickupOrDeliveryDate || formData.eventDate,
+        deliveryAddress: formData.fulfillmentType === 'delivery' ? formData.deliveryAddress : '',
+        deliveryCity: formData.fulfillmentType === 'delivery' ? formData.deliveryCity : '',
+        deliveryState: formData.fulfillmentType === 'delivery' ? formData.deliveryState : '',
+        deliveryZip: formData.fulfillmentType === 'delivery' ? formData.deliveryZip : '',
         pickupTime: formData.pickupTime,
         deliveryTime: formData.deliveryTime,
         eventTime: formData.eventTime,
@@ -426,10 +461,10 @@ const CreateOrder: React.FC = () => {
                       }}
                       onFocus={() => setShowCustomerDropdown(true)}
                       placeholder="Search customers..."
-                      className={`block w-full px-3 py-2 pr-10 border rounded-md shadow-sm focus:outline-none focus:ring-1 transition-colors ${
+                      className={`block w-full px-3 py-2 pr-10 border rounded-md shadow-sm focus:outline-none transition-colors ${
                         errors.customer
                           ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                          : 'border-gray-300 focus:ring-coral-500 focus:border-coral-500'
+                          : 'border-gray-300 focus:border-coral-500'
                       }`}
                     />
                     <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
@@ -443,7 +478,7 @@ const CreateOrder: React.FC = () => {
                         <div
                           key={customer.id}
                           onClick={() => handleCustomerSelect(customer)}
-                          className="cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-gray-50"
+                          className="cursor-pointer select-none relative py-2 px-3 hover:bg-gray-50"
                         >
                           <div className="flex items-center">
                             <span className="font-medium text-gray-900">{customer.name}</span>
@@ -518,7 +553,7 @@ const CreateOrder: React.FC = () => {
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as any }))}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                    className="block w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   >
                     <option value="inquiry">Inquiry</option>
                     <option value="quoted">Quoted</option>
@@ -548,10 +583,10 @@ const CreateOrder: React.FC = () => {
                     type="date"
                     value={formData.eventDate}
                     onChange={(e) => setFormData(prev => ({ ...prev, eventDate: e.target.value }))}
-                    className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-1 transition-colors ${
+                    className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none transition-colors ${
                       errors.eventDate
                         ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                        : 'border-gray-300 focus:ring-coral-500 focus:border-coral-500'
+                        : 'border-gray-300 focus:border-coral-500'
                     }`}
                   />
                   {errors.eventDate && (
@@ -604,52 +639,141 @@ const CreateOrder: React.FC = () => {
                   </div>
                 </div>
                 
+                {formData.fulfillmentType === 'delivery' && (
+                  <div className="md:col-span-2 bg-coral-50/50 border border-coral-100 rounded-lg p-4">
+                    <div className="flex items-center mb-3">
+                      <MapPin className="h-4 w-4 mr-2 text-coral-500" />
+                      <span className="text-sm font-medium text-gray-700">Delivery Address *</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="md:col-span-2">
+                        <input
+                          type="text"
+                          placeholder="Street address"
+                          value={formData.deliveryAddress}
+                          onChange={(e) => setFormData(prev => ({ ...prev, deliveryAddress: e.target.value }))}
+                          className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none transition-colors ${
+                            errors.deliveryAddress
+                              ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
+                              : 'border-gray-300 focus:border-coral-500'
+                          }`}
+                        />
+                        {errors.deliveryAddress && (
+                          <p className="mt-1 text-sm text-red-600">{errors.deliveryAddress}</p>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="City"
+                        value={formData.deliveryCity}
+                        onChange={(e) => setFormData(prev => ({ ...prev, deliveryCity: e.target.value }))}
+                        className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        <input
+                          type="text"
+                          placeholder="State"
+                          value={formData.deliveryState}
+                          onChange={(e) => setFormData(prev => ({ ...prev, deliveryState: e.target.value }))}
+                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                        />
+                        <input
+                          type="text"
+                          placeholder="ZIP"
+                          value={formData.deliveryZip}
+                          onChange={(e) => setFormData(prev => ({ ...prev, deliveryZip: e.target.value }))}
+                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  {formData.fulfillmentType === 'pickup' ? (
-                    <>
-                      <label htmlFor="pickupTime" className="block text-sm font-medium text-gray-700 mb-1">
-                        Pickup Time *
-                      </label>
-                      <input
-                        type="time"
-                        id="pickupTime"
-                        name="pickupTime"
-                        value={formData.pickupTime}
-                        onChange={(e) => setFormData(prev => ({ ...prev, pickupTime: e.target.value }))}
-                        className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-1 transition-colors ${
-                          errors.pickupTime
-                            ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                            : 'border-gray-300 focus:ring-coral-500 focus:border-coral-500'
-                        }`}
-                      />
-                      {errors.pickupTime && (
-                        <p className="mt-1 text-sm text-red-600">{errors.pickupTime}</p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <label htmlFor="deliveryTime" className="block text-sm font-medium text-gray-700 mb-1">
-                        Delivery Time *
-                      </label>
-                      <input
-                        type="time"
-                        id="deliveryTime"
-                        name="deliveryTime"
-                        value={formData.deliveryTime}
-                        onChange={(e) => setFormData(prev => ({ ...prev, deliveryTime: e.target.value }))}
-                        className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-1 transition-colors ${
-                          errors.deliveryTime
-                            ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                            : 'border-gray-300 focus:ring-coral-500 focus:border-coral-500'
-                        }`}
-                      />
-                      {errors.deliveryTime && (
-                        <p className="mt-1 text-sm text-red-600">{errors.deliveryTime}</p>
-                      )}
-                    </>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {formData.fulfillmentType === 'pickup' ? 'Pickup Date' : 'Delivery Date'} *
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.pickupOrDeliveryDate}
+                    onChange={(e) => setFormData(prev => ({
+                      ...prev,
+                      pickupOrDeliveryDate: e.target.value,
+                      dueDate: e.target.value
+                    }))}
+                    min={formData.eventDate || undefined}
+                    className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none transition-colors ${
+                      errors.pickupOrDeliveryDate
+                        ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
+                        : 'border-gray-300 focus:border-coral-500'
+                    }`}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">Internal due date defaults to this date</p>
+                  {errors.pickupOrDeliveryDate && (
+                    <p className="mt-1 text-sm text-red-600">{errors.pickupOrDeliveryDate}</p>
                   )}
                 </div>
-                
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {formData.fulfillmentType === 'pickup' ? 'Pickup Window' : 'Delivery Window'}
+                  </label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="time"
+                      aria-label="Window start"
+                      value={formData.pickupWindowStart}
+                      onChange={(e) => setFormData(prev => ({ ...prev, pickupWindowStart: e.target.value }))}
+                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                    />
+                    <span className="text-gray-400">–</span>
+                    <input
+                      type="time"
+                      aria-label="Window end"
+                      value={formData.pickupWindowEnd}
+                      onChange={(e) => setFormData(prev => ({ ...prev, pickupWindowEnd: e.target.value }))}
+                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                    />
+                  </div>
+                </div>
+
+                {formData.fulfillmentType === 'pickup' ? (
+                  <div>
+                    <label htmlFor="pickupTime" className="block text-sm font-medium text-gray-700 mb-1">
+                      Pickup Time
+                    </label>
+                    <input
+                      type="time"
+                      id="pickupTime"
+                      name="pickupTime"
+                      value={formData.pickupTime}
+                      onChange={(e) => setFormData(prev => ({ ...prev, pickupTime: e.target.value }))}
+                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="deliveryTime" className="block text-sm font-medium text-gray-700 mb-1">
+                      Delivery Time *
+                    </label>
+                    <input
+                      type="time"
+                      id="deliveryTime"
+                      name="deliveryTime"
+                      value={formData.deliveryTime}
+                      onChange={(e) => setFormData(prev => ({ ...prev, deliveryTime: e.target.value }))}
+                      className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none transition-colors ${
+                        errors.deliveryTime
+                          ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
+                          : 'border-gray-300 focus:border-coral-500'
+                      }`}
+                    />
+                    {errors.deliveryTime && (
+                      <p className="mt-1 text-sm text-red-600">{errors.deliveryTime}</p>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label htmlFor="eventTime" className="block text-sm font-medium text-gray-700 mb-1">
                     Event Time
@@ -660,7 +784,7 @@ const CreateOrder: React.FC = () => {
                     name="eventTime"
                     value={formData.eventTime}
                     onChange={(e) => setFormData(prev => ({ ...prev, eventTime: e.target.value }))}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   />
                   <p className="mt-1 text-xs text-gray-500">Only required if this order is for an event</p>
                 </div>
@@ -672,10 +796,10 @@ const CreateOrder: React.FC = () => {
                   <select
                     value={formData.eventType}
                     onChange={(e) => setFormData(prev => ({ ...prev, eventType: e.target.value }))}
-                    className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-1 transition-colors ${
+                    className={`block w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none transition-colors ${
                       errors.eventType
                         ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                        : 'border-gray-300 focus:ring-coral-500 focus:border-coral-500'
+                        : 'border-gray-300 focus:border-coral-500'
                     }`}
                   >
                     <option value="">Select event type</option>
@@ -698,7 +822,7 @@ const CreateOrder: React.FC = () => {
                     value={formData.guestCount || ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, guestCount: parseInt(e.target.value) || 0 }))}
                     placeholder="Number of guests"
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   />
                 </div>
                 
@@ -749,7 +873,7 @@ const CreateOrder: React.FC = () => {
                             onChange={(e) => updateOrderItem(item.id, 'name', e.target.value)}
                             onFocus={() => setShowProductDropdown(item.id)}
                             placeholder="Enter or select product"
-                            className="block w-full px-3 py-2 pr-10 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                            className="block w-full px-3 py-2 pr-10 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                           />
                           <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
                             <ChevronDown className="h-4 w-4 text-gray-400" />
@@ -761,7 +885,7 @@ const CreateOrder: React.FC = () => {
                                 <div
                                   key={product.id}
                                   onClick={() => selectProduct(item.id, product)}
-                                  className="cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-gray-50"
+                                  className="cursor-pointer select-none relative py-2 px-3 hover:bg-gray-50"
                                 >
                                   <div className="flex justify-between">
                                     <span className="font-medium text-gray-900">{product.name}</span>
@@ -783,7 +907,7 @@ const CreateOrder: React.FC = () => {
                           value={item.description}
                           onChange={(e) => updateOrderItem(item.id, 'description', e.target.value)}
                           placeholder="Optional description"
-                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                         />
                       </div>
                       
@@ -797,7 +921,7 @@ const CreateOrder: React.FC = () => {
                           step="1"
                           value={item.quantity}
                           onChange={(e) => updateOrderItem(item.id, 'quantity', parseInt(e.target.value) || 1)}
-                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                          className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                         />
                       </div>
                       
@@ -815,7 +939,7 @@ const CreateOrder: React.FC = () => {
                             step="0.01"
                             value={item.unitPrice}
                             onChange={(e) => updateOrderItem(item.id, 'unitPrice', parseFloat(e.target.value) || 0)}
-                            className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                            className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                           />
                         </div>
                       </div>
@@ -865,7 +989,7 @@ const CreateOrder: React.FC = () => {
                       step="0.1"
                       value={formData.taxRate}
                       onChange={(e) => setFormData(prev => ({ ...prev, taxRate: parseFloat(e.target.value) || 0 }))}
-                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                     />
                   </div>
                   
@@ -883,7 +1007,7 @@ const CreateOrder: React.FC = () => {
                         step="0.01"
                         value={formData.depositAmount}
                         onChange={(e) => setFormData(prev => ({ ...prev, depositAmount: parseFloat(e.target.value) || 0 }))}
-                        className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                        className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                       />
                     </div>
                   </div>
@@ -938,7 +1062,7 @@ const CreateOrder: React.FC = () => {
                     value={formData.specialInstructions}
                     onChange={(e) => setFormData(prev => ({ ...prev, specialInstructions: e.target.value }))}
                     placeholder="Any special requirements or instructions..."
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   />
                 </div>
                 
@@ -951,7 +1075,7 @@ const CreateOrder: React.FC = () => {
                     value={formData.deliveryNotes}
                     onChange={(e) => setFormData(prev => ({ ...prev, deliveryNotes: e.target.value }))}
                     placeholder="Delivery instructions, setup requirements, etc..."
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500"
+                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
                   />
                 </div>
               </div>

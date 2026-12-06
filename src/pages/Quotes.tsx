@@ -3,8 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { mockSampleQuoteDetail, mockSampleQuotesDetail, mockQuotesList } from '../data/mockData';
 import { generateDocumentNumber } from '../utils/documentNumbering';
-import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
-import { Plus, Search, Filter, Trash2, FileText, Clock, Receipt, CheckCircle2, XCircle, AlertCircle, Package, Truck, DollarSign, TrendingUp, Mail } from 'lucide-react';
+import { formatDate, formatCurrency } from '../utils/formatters';
+import { Plus, Search, Trash2, FileText, Clock, Receipt, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, Mail, MoreVertical, Check } from 'lucide-react';
+
+type QuoteSortKey = 'id' | 'customer' | 'dueDate' | 'eventType' | 'status' | 'amount';
+type SortDirection = 'asc' | 'desc';
+type DueDateFilter = 'all' | '7' | '14' | '30';
+
+const QUOTE_STATUS_ORDER: Record<string, number> = {
+  draft: 0,
+  sent: 1,
+  accepted: 2,
+  rejected: 3,
+  expired: 4,
+};
 
 const Quotes: React.FC = () => {
   const navigate = useNavigate();
@@ -14,6 +26,12 @@ const Quotes: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: QuoteSortKey; direction: SortDirection } | null>(null);
+  const [eventTypeFilter, setEventTypeFilter] = useState('all');
+  const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all');
+  const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customer: '', amount: '' });
+
   const quotes = mockQuotesList;
 
   const getStatusColor = (status: string) => {
@@ -21,7 +39,7 @@ const Quotes: React.FC = () => {
       case 'accepted': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-pink-100 text-pink-800';
+      case 'rejected': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -69,7 +87,9 @@ const Quotes: React.FC = () => {
   };
 
   const handleDeleteQuote = (quoteId: string) => {
-    alert(`Delete quote ${quoteId}`);
+    if (confirm('Are you sure you want to delete this quote?')) {
+      alert(`Quote ${quoteId} deleted`);
+    }
   };
 
   const handleBulkAction = (action: 'send' | 'delete') => {
@@ -101,13 +121,183 @@ const Quotes: React.FC = () => {
     }
   };
 
+  // Filter quotes based on search, status, and per-column filters
+  const eventTypes = Array.from(new Set(quotes.map(q => q.eventType)));
+
   const filteredQuotes = quotes.filter(quote => {
     const matchesSearch = quote.customer.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          quote.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          quote.id.includes(searchTerm);
     const matchesStatus = statusFilter === 'all' || quote.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesEventType = eventTypeFilter === 'all' || quote.eventType === eventTypeFilter;
+
+    let matchesDueDate = true;
+    if (dueDateFilter !== 'all') {
+      const due = new Date((quote as any).dueDate || quote.eventDate);
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const end = new Date(startOfToday);
+      end.setDate(end.getDate() + parseInt(dueDateFilter, 10));
+      matchesDueDate = !isNaN(due.getTime()) && due >= startOfToday && due <= end;
+    }
+
+    const matchesText = (key: string, value: string) => {
+      const t = textFilters[key];
+      return !t || value.toLowerCase().includes(t.toLowerCase());
+    };
+    const matchesId = matchesText('id', quote.id);
+    const matchesCustomer = matchesText('customer', quote.customer);
+    const matchesAmount = matchesText('amount', `${formatCurrency(quote.amount)} ${quote.amount}`);
+
+    return matchesSearch && matchesStatus && matchesEventType && matchesDueDate &&
+      matchesId && matchesCustomer && matchesAmount;
   });
+
+  const sortedQuotes = useMemo(() => {
+    if (!sortConfig) return filteredQuotes;
+    const { key, direction } = sortConfig;
+    const val = (q: typeof quotes[number]): string | number | null => {
+      switch (key) {
+        case 'id': return q.id;
+        case 'customer': return q.customer.toLowerCase();
+        case 'dueDate': {
+          const t = new Date((q as any).dueDate || q.eventDate).getTime();
+          return isNaN(t) ? null : t;
+        }
+        case 'eventType': return (q.eventType || '').toLowerCase();
+        case 'status': return QUOTE_STATUS_ORDER[q.status] ?? 99;
+        case 'amount': return q.amount;
+      }
+    };
+    return [...filteredQuotes].sort((a, b) => {
+      const av = val(a);
+      const bv = val(b);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
+      return direction === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredQuotes, sortConfig]);
+
+  const handleSort = (key: QuoteSortKey, direction: SortDirection) => {
+    setSortConfig({ key, direction });
+    setCurrentPage(1);
+    setOpenMenu(null);
+  };
+
+  const filterActiveFor = (key: string): boolean => {
+    switch (key) {
+      case 'status': return statusFilter !== 'all';
+      case 'eventType': return eventTypeFilter !== 'all';
+      case 'dueDate': return dueDateFilter !== 'all';
+      case 'id': return !!textFilters.id;
+      case 'customer': return !!textFilters.customer;
+      case 'amount': return !!textFilters.amount;
+      default: return false;
+    }
+  };
+
+  const clearColumnFilter = (key: string) => {
+    switch (key) {
+      case 'status': setStatusFilter('all'); break;
+      case 'eventType': setEventTypeFilter('all'); break;
+      case 'dueDate': setDueDateFilter('all'); break;
+      case 'id': setTextFilters(prev => ({ ...prev, id: '' })); break;
+      case 'customer': setTextFilters(prev => ({ ...prev, customer: '' })); break;
+      case 'amount': setTextFilters(prev => ({ ...prev, amount: '' })); break;
+    }
+    setCurrentPage(1);
+  };
+
+  const sortMenuSection = (key: QuoteSortKey) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Sort</p>
+      <button onClick={() => handleSort(key, 'asc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Ascending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'asc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => handleSort(key, 'desc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Descending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'desc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => { if (sortConfig?.key === key) setSortConfig(null); setCurrentPage(1); }} className="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-50">
+        Clear
+      </button>
+    </div>
+  );
+
+  const optionsMenuSection = (
+    title: string,
+    options: { value: string; label: string }[],
+    current: string,
+    onPick: (value: string) => void
+  ) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">{title}</p>
+      {options.map(option => (
+        <button
+          key={option.value}
+          onClick={() => { onPick(option.value); setCurrentPage(1); }}
+          className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+        >
+          <span>{option.label}</span>
+          {current === option.value && <Check className="h-3.5 w-3.5 text-coral-600" />}
+        </button>
+      ))}
+    </div>
+  );
+
+  const textMenuSection = (key: string, placeholder: string) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Filter</p>
+      <div className="px-3 py-1">
+        <input
+          type="text"
+          value={textFilters[key] || ''}
+          onChange={(e) => { setTextFilters(prev => ({ ...prev, [key]: e.target.value })); setCurrentPage(1); }}
+          placeholder={placeholder}
+          className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:border-coral-500"
+        />
+      </div>
+    </div>
+  );
+
+  const clearAllMenuSection = (key: string) => (
+    <div className="py-1">
+      <button onClick={() => clearColumnFilter(key)} className="w-full px-3 py-1.5 text-left text-sm text-coral-600 hover:bg-gray-50">
+        Clear all filters
+      </button>
+    </div>
+  );
+
+  const columnHeader = (key: string, label: string, widthClass: string, menuContent: React.ReactNode) => (
+    <div className={`${widthClass} shrink-0 text-left border-r border-gray-200 pr-2 group`}>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
+        <div className="relative">
+          <button
+            onClick={() => setOpenMenu(openMenu === key ? null : key)}
+            className={`p-0.5 rounded transition-colors ${filterActiveFor(key) ? 'text-coral-600' : 'text-gray-400 group-hover:text-gray-600'}`}
+            title={`Sort or filter ${label}`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          {filterActiveFor(key) && (
+            <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-coral-500 pointer-events-none"></span>
+          )}
+          {openMenu === key && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />
+              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-20 text-left">
+                {menuContent}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   const quoteStats = useMemo(() => {
     const total = filteredQuotes.length;
@@ -144,17 +334,9 @@ const Quotes: React.FC = () => {
     };
   }, [filteredQuotes]);
 
-  const handleSummaryFilter = (status: string) => {
-    if (statusFilter === status) {
-      setStatusFilter('all');
-    } else {
-      setStatusFilter(status);
-    }
-  };
-
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentQuotes = filteredQuotes.slice(indexOfFirstItem, indexOfLastItem);
+  const currentQuotes = sortedQuotes.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredQuotes.length / itemsPerPage);
 
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
@@ -162,9 +344,8 @@ const Quotes: React.FC = () => {
   return (
     <div className="p-6">
       <Header title="Quotes" icon={Receipt} />
-
       {/* Actions Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-4">
         <div className="flex flex-col sm:flex-row gap-4 flex-1">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -175,32 +356,14 @@ const Quotes: React.FC = () => {
               placeholder="Search quotes..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
+              className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
             />
-          </div>
-
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Filter className="h-4 w-4 text-gray-400" />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="block w-full sm:w-48 pl-10 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
-            >
-              <option value="all">All Statuses</option>
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-              <option value="expired">Expired</option>
-            </select>
           </div>
         </div>
 
         <button
           onClick={handleCreateQuote}
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-all"
+          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-offset-2 transition-all"
         >
           <Plus className="h-4 w-4 mr-2" />
           Create Quote
@@ -274,14 +437,14 @@ const Quotes: React.FC = () => {
           </span>
           <button
             onClick={() => handleBulkAction('send')}
-            className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+            className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
           >
             <Mail className="h-3 w-3 mr-1" />
             Send
           </button>
           <button
             onClick={() => handleBulkAction('delete')}
-            className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+            className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
           >
             <Trash2 className="h-3 w-3 mr-1" />
             Delete
@@ -290,64 +453,114 @@ const Quotes: React.FC = () => {
       )}
 
       {/* Quotes Header */}
+      <div className="overflow-x-auto">
       <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-        <div className="flex items-center justify-between px-3 py-1.5">
-          <div className="flex items-center space-x-1 flex-1">
-            <div className="w-8 flex justify-center">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
+          <div className="flex items-center space-x-4 flex-1">
+            <div className="w-8 shrink-0 flex justify-center">
               <input
                 type="checkbox"
                 checked={selectedQuotes.length === filteredQuotes.length && filteredQuotes.length > 0}
                 onChange={toggleSelectAll}
-                className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                className="h-4 w-4 text-coral-600 border-gray-300 rounded"
               />
             </div>
-            <div className="w-28">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
+            <div className="w-32 shrink-0 border-r border-gray-200 pr-2 group">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quote #</span>
+                <div className="relative">
+                  <button
+                    onClick={() => setOpenMenu(openMenu === 'id' ? null : 'id')}
+                    className={`p-0.5 rounded transition-colors ${filterActiveFor('id') ? 'text-coral-600' : 'text-gray-400 group-hover:text-gray-600'}`}
+                    title="Sort or filter Quote #"
+                  >
+                    <MoreVertical className="h-3.5 w-3.5" />
+                  </button>
+                  {filterActiveFor('id') && (
+                    <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-coral-500 pointer-events-none"></span>
+                  )}
+                  {openMenu === 'id' && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />
+                      <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-20 text-left">
+                        {sortMenuSection('id')}
+                        {textMenuSection('id', 'Contains...')}
+                        {clearAllMenuSection('id')}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="w-40 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
-            </div>
-            <div className="w-32 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
-            </div>
-            <div className="w-28 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Date</span>
-            </div>
-            <div className="w-32 text-left">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Fulfillment</span>
-            </div>
-            <div className="w-28 text-right">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</span>
-            </div>
-            <div className="w-24 text-center">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
-            </div>
+            {columnHeader('customer', 'Customer', 'flex-1 min-w-[200px]', <>
+              {sortMenuSection('customer')}
+              {textMenuSection('customer', 'Contains...')}
+              {clearAllMenuSection('customer')}
+            </>)}
+            {columnHeader('dueDate', 'Due Date', 'w-28', <>
+              {sortMenuSection('dueDate')}
+              {optionsMenuSection('Show due in', [
+                { value: 'all', label: 'Any date' },
+                { value: '7', label: 'Next 7 days' },
+                { value: '14', label: 'Next 14 days' },
+                { value: '30', label: 'Next 30 days' },
+              ], dueDateFilter, (v) => setDueDateFilter(v as DueDateFilter))}
+              {clearAllMenuSection('dueDate')}
+            </>)}
+            {columnHeader('eventType', 'Event Type', 'w-28', <>
+              {sortMenuSection('eventType')}
+              {optionsMenuSection('Event type', [
+                { value: 'all', label: 'All types' },
+                ...eventTypes.map(t => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) })),
+              ], eventTypeFilter, (v) => setEventTypeFilter(v))}
+              {clearAllMenuSection('eventType')}
+            </>)}
+            {columnHeader('status', 'Status', 'w-32', <>
+              {sortMenuSection('status')}
+              {optionsMenuSection('Status', [
+                { value: 'all', label: 'All statuses' },
+                { value: 'draft', label: 'Draft' },
+                { value: 'sent', label: 'Sent' },
+                { value: 'accepted', label: 'Accepted' },
+                { value: 'rejected', label: 'Rejected' },
+                { value: 'expired', label: 'Expired' },
+              ], statusFilter, (v) => setStatusFilter(v))}
+              {clearAllMenuSection('status')}
+            </>)}
+            {columnHeader('amount', 'Total', 'w-24', <>
+              {sortMenuSection('amount')}
+              {textMenuSection('amount', 'Contains...')}
+              {clearAllMenuSection('amount')}
+            </>)}
           </div>
-          <div className="w-12">
-            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
+          <div className="w-28 pl-3 shrink-0">
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
           </div>
         </div>
       </div>
 
       {/* Quotes List */}
       <div className="space-y-0">
-        {currentQuotes.map((quote) => {
-          const eventDate = new Date(quote.eventDate);
-          const formattedEventDate = `${String(eventDate.getMonth() + 1).padStart(2, '0')}/${String(eventDate.getDate()).padStart(2, '0')}/${eventDate.getFullYear()}`;
+        {currentQuotes.map((quote, index) => {
+          const dueDate = new Date((quote as any).dueDate || quote.eventDate);
+          const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
+          const isStriped = index % 2 === 1;
 
           return (
-            <div key={quote.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
-              <div className="flex items-center justify-between px-3 py-1.5">
-                <div className="flex items-center space-x-1 flex-1">
-                  <div className="w-8 flex justify-center">
+            <div key={quote.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 ${
+              isStriped ? 'bg-aqua-50' : 'bg-white'
+            }`}>
+              <div className="flex items-center justify-between px-4 py-2">
+                <div className="flex items-center space-x-4 flex-1">
+                  <div className="w-8 shrink-0 flex justify-center">
                     <input
                       type="checkbox"
                       checked={selectedQuotes.includes(quote.id)}
                       onChange={() => toggleSelectQuote(quote.id)}
-                      className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                      className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="w-32 shrink-0 border-r border-gray-200">
                     <a
                       href={`#/quotes/${quote.id}`}
                       onClick={(e) => {
@@ -359,46 +572,40 @@ const Quotes: React.FC = () => {
                       {quote.id}
                     </a>
                   </div>
-                  <div className="w-40 text-left">
-                    <span className="text-sm font-medium text-gray-700">{quote.customer}</span>
+                  <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 truncate block">{quote.customer}</span>
                   </div>
-                  <div className="w-32 text-left">
-                    <span className="text-sm text-gray-700">{quote.eventType}</span>
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formattedEventDate}</span>
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700 capitalize">{quote.eventType}</span>
                   </div>
-                  <div className="w-32 text-left">
-                    <span className="text-sm text-gray-700 flex items-center">
-                      {quote.fulfillmentType === 'pickup'
-                        ? <><Package className="h-3 w-3 mr-1" /> {quote.pickupTime ? formatTime(quote.pickupTime) : 'TBD'}</>
-                        : <><Truck className="h-3 w-3 mr-1" /> {quote.deliveryTime ? formatTime(quote.deliveryTime) : 'TBD'}</>
-                      }
-                    </span>
-                  </div>
-                  <div className="w-28 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
-                  </div>
-                  <div className="w-24 flex justify-center">
+                  <div className="w-32 shrink-0 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(quote.status)}`}>
                       {getStatusIcon(quote.status)}
                       {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                     </span>
                   </div>
+                  <div className="w-24 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(quote.amount)}</span>
+                  </div>
                 </div>
-                <div className="w-12 flex justify-end">
+                <div className="w-28 shrink-0 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteQuote(quote.id)}
-                    className="text-pink-600 hover:text-pink-900 transition-colors"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete
                   </button>
                 </div>
               </div>
             </div>
           );
         })}
+      </div>
       </div>
 
       {/* No Results */}

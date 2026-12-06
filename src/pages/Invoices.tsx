@@ -2,10 +2,24 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInvoiceContext } from '../context/InvoiceContext';
 import Header from '../components/Header';
-import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
 import { generateDocumentNumber } from '../utils/documentNumbering';
 import { getInvoiceStatusColor, getInvoiceStatusText } from '../data/mockData';
-import { Plus, Search, Filter, Eye, CreditCard as Edit, Mail, Download, Trash2, CheckCircle2, DollarSign, Clock, CreditCard, AlertCircle, Hourglass, Ban, TrendingUp } from 'lucide-react';
+import { Plus, Search, Mail, Trash2, CheckCircle2, DollarSign, Clock, CreditCard, AlertCircle, Hourglass, Ban, TrendingUp, MoreVertical, Check } from 'lucide-react';
+
+type InvoiceSortKey = 'id' | 'customer' | 'dueDate' | 'eventType' | 'status' | 'nextPayment' | 'total' | 'lastPayment' | 'balance';
+type SortDirection = 'asc' | 'desc';
+type DateWindowFilter = 'all' | '7' | '14' | '30';
+
+const INVOICE_STATUS_ORDER: Record<string, number> = {
+  draft: 0,
+  pending: 1,
+  deposit_paid: 2,
+  partial: 3,
+  paid: 4,
+  overdue: 5,
+  cancelled: 6,
+};
 
 const Invoices: React.FC = () => {
   const navigate = useNavigate();
@@ -15,6 +29,13 @@ const Invoices: React.FC = () => {
   const [selectedInvoices, setSelectedInvoices] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: InvoiceSortKey; direction: SortDirection } | null>(null);
+  const [eventTypeFilter, setEventTypeFilter] = useState('all');
+  const [dueDateFilter, setDueDateFilter] = useState<DateWindowFilter>('all');
+  const [nextPaymentFilter, setNextPaymentFilter] = useState<DateWindowFilter>('all');
+  const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customer: '', total: '', lastPayment: '', balance: '' });
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -42,16 +63,6 @@ const Invoices: React.FC = () => {
   const handleEditInvoice = (invoiceId: string) => {
     // Navigate to invoice edit page
     navigate(`/invoice/${invoiceId}/edit`);
-  };
-
-  const handleSendInvoice = (invoiceId: string) => {
-    // Send invoice email
-    alert(`Email invoice ${invoiceId} to customer`);
-  };
-
-  const handleDownloadInvoice = (invoiceId: string) => {
-    // Download invoice as PDF
-    alert(`Download invoice ${invoiceId} as PDF`);
   };
 
   const handleDeleteInvoice = (invoiceId: string) => {
@@ -91,14 +102,43 @@ const Invoices: React.FC = () => {
     }
   };
 
-  // Filter invoices based on search term and status filter
+  // Filter invoices based on search and per-column filters
+  const eventTypes = Array.from(new Set(invoices.map(inv => inv.eventType)));
+
+  const inWindow = (iso: string | undefined, filter: DateWindowFilter): boolean => {
+    if (filter === 'all') return true;
+    if (!iso) return false;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return false;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const end = new Date(startOfToday);
+    end.setDate(end.getDate() + parseInt(filter, 10));
+    return d >= startOfToday && d <= end;
+  };
+
   const filteredInvoices = invoices.filter(invoice => {
-    const fullName = `${invoice.firstName} ${invoice.lastName}`.toLowerCase();
-    const matchesSearch = fullName.includes(searchTerm.toLowerCase()) ||
+    const fullName = `${invoice.firstName} ${invoice.lastName}`;
+    const matchesSearch = fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          invoice.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          invoice.id.includes(searchTerm);
     const matchesStatus = statusFilter === 'all' || invoice.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesEventType = eventTypeFilter === 'all' || invoice.eventType === eventTypeFilter;
+    const matchesDueDate = inWindow(invoice.dueDate, dueDateFilter);
+    const matchesNextPayment = inWindow(invoice.nextPaymentDueDate || invoice.dueDate, nextPaymentFilter);
+
+    const matchesText = (key: string, value: string) => {
+      const t = textFilters[key];
+      return !t || value.toLowerCase().includes(t.toLowerCase());
+    };
+    const matchesId = matchesText('id', invoice.id);
+    const matchesCustomer = matchesText('customer', fullName);
+    const matchesTotal = matchesText('total', `${formatCurrency(invoice.total)} ${invoice.total}`);
+    const matchesLastPayment = matchesText('lastPayment', `${formatCurrency(invoice.amountPaid)} ${invoice.amountPaid}`);
+    const matchesBalance = matchesText('balance', `${formatCurrency(invoice.balance)} ${invoice.balance}`);
+
+    return matchesSearch && matchesStatus && matchesEventType && matchesDueDate && matchesNextPayment &&
+      matchesId && matchesCustomer && matchesTotal && matchesLastPayment && matchesBalance;
   });
 
   const invoiceStats = useMemo(() => {
@@ -136,32 +176,177 @@ const Invoices: React.FC = () => {
     };
   }, [filteredInvoices]);
 
-  const handleSummaryFilter = (status: string) => {
-    if (statusFilter === status) {
-      setStatusFilter('all');
-    } else {
-      setStatusFilter(status);
+  const sortedFiltered = useMemo(() => {
+    if (!sortConfig) return filteredInvoices;
+    const { key, direction } = sortConfig;
+    const val = (inv: typeof invoices[number]): string | number | null => {
+      switch (key) {
+        case 'id': return inv.id;
+        case 'customer': return `${inv.firstName} ${inv.lastName}`.toLowerCase();
+        case 'dueDate': {
+          const t = new Date(inv.dueDate).getTime();
+          return isNaN(t) ? null : t;
+        }
+        case 'nextPayment': {
+          const t = new Date(inv.nextPaymentDueDate || inv.dueDate).getTime();
+          return isNaN(t) ? null : t;
+        }
+        case 'eventType': return (inv.eventType || '').toLowerCase();
+        case 'status': return INVOICE_STATUS_ORDER[inv.status] ?? 99;
+        case 'total': return inv.total;
+        case 'lastPayment': return inv.amountPaid;
+        case 'balance': return inv.balance;
+      }
+    };
+    return [...filteredInvoices].sort((a, b) => {
+      const av = val(a);
+      const bv = val(b);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
+      return direction === 'asc' ? cmp : -cmp;
+    });
+  }, [filteredInvoices, sortConfig]);
+
+  const handleSort = (key: InvoiceSortKey, direction: SortDirection) => {
+    setSortConfig({ key, direction });
+    setCurrentPage(1);
+    setOpenMenu(null);
+  };
+
+  const filterActiveFor = (key: string): boolean => {
+    switch (key) {
+      case 'status': return statusFilter !== 'all';
+      case 'eventType': return eventTypeFilter !== 'all';
+      case 'dueDate': return dueDateFilter !== 'all';
+      case 'nextPayment': return nextPaymentFilter !== 'all';
+      case 'id': return !!textFilters.id;
+      case 'customer': return !!textFilters.customer;
+      case 'total': return !!textFilters.total;
+      case 'lastPayment': return !!textFilters.lastPayment;
+      case 'balance': return !!textFilters.balance;
+      default: return false;
     }
   };
+
+  const clearColumnFilter = (key: string) => {
+    switch (key) {
+      case 'status': setStatusFilter('all'); break;
+      case 'eventType': setEventTypeFilter('all'); break;
+      case 'dueDate': setDueDateFilter('all'); break;
+      case 'nextPayment': setNextPaymentFilter('all'); break;
+      case 'id': setTextFilters(prev => ({ ...prev, id: '' })); break;
+      case 'customer': setTextFilters(prev => ({ ...prev, customer: '' })); break;
+      case 'total': setTextFilters(prev => ({ ...prev, total: '' })); break;
+      case 'lastPayment': setTextFilters(prev => ({ ...prev, lastPayment: '' })); break;
+      case 'balance': setTextFilters(prev => ({ ...prev, balance: '' })); break;
+    }
+    setCurrentPage(1);
+  };
+
+  const sortMenuSection = (key: InvoiceSortKey) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Sort</p>
+      <button onClick={() => handleSort(key, 'asc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Ascending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'asc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => handleSort(key, 'desc')} className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <span>Descending</span>
+        {sortConfig?.key === key && sortConfig.direction === 'desc' && <Check className="h-3.5 w-3.5 text-coral-600" />}
+      </button>
+      <button onClick={() => { if (sortConfig?.key === key) setSortConfig(null); setCurrentPage(1); }} className="w-full px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-50">
+        Clear
+      </button>
+    </div>
+  );
+
+  const optionsMenuSection = (
+    title: string,
+    options: { value: string; label: string }[],
+    current: string,
+    onPick: (value: string) => void
+  ) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">{title}</p>
+      {options.map(option => (
+        <button
+          key={option.value}
+          onClick={() => { onPick(option.value); setCurrentPage(1); }}
+          className="w-full flex items-center justify-between px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+        >
+          <span>{option.label}</span>
+          {current === option.value && <Check className="h-3.5 w-3.5 text-coral-600" />}
+        </button>
+      ))}
+    </div>
+  );
+
+  const textMenuSection = (key: string, placeholder: string) => (
+    <div className="py-1 border-b border-gray-100">
+      <p className="px-3 py-1 text-xs font-medium text-gray-500 uppercase tracking-wider">Filter</p>
+      <div className="px-3 py-1">
+        <input
+          type="text"
+          value={textFilters[key] || ''}
+          onChange={(e) => { setTextFilters(prev => ({ ...prev, [key]: e.target.value })); setCurrentPage(1); }}
+          placeholder={placeholder}
+          className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:border-coral-500"
+        />
+      </div>
+    </div>
+  );
+
+  const clearAllMenuSection = (key: string) => (
+    <div className="py-1">
+      <button onClick={() => clearColumnFilter(key)} className="w-full px-3 py-1.5 text-left text-sm text-coral-600 hover:bg-gray-50">
+        Clear all filters
+      </button>
+    </div>
+  );
+
+  const columnHeader = (key: string, label: string, widthClass: string, menuContent: React.ReactNode) => (
+    <div className={`${widthClass} shrink-0 text-left border-r border-gray-200 pr-2 group`}>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
+        <div className="relative">
+          <button
+            onClick={() => setOpenMenu(openMenu === key ? null : key)}
+            className={`p-0.5 rounded transition-colors ${filterActiveFor(key) ? 'text-coral-600' : 'text-gray-400 group-hover:text-gray-600'}`}
+            title={`Sort or filter ${label}`}
+          >
+            <MoreVertical className="h-3.5 w-3.5" />
+          </button>
+          {filterActiveFor(key) && (
+            <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-coral-500 pointer-events-none"></span>
+          )}
+          {openMenu === key && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />
+              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-20 text-left">
+                {menuContent}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   // Pagination
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  // Sort invoices by issue date (newest first)
-  const sortedInvoices = [...filteredInvoices].sort((a, b) => 
-    new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime()
-  );
-  const currentInvoices = sortedInvoices.slice(indexOfFirstItem, indexOfLastItem);
+  const currentInvoices = sortedFiltered.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
 
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
 
   return (
     <div className="p-6">
-      <Header title="Invoice"icon={DollarSign} />
-      <div className="p-6">
+      <Header title="Invoice" icon={DollarSign} />
         {/* Actions Bar */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 mt-4">
           <div className="flex flex-col sm:flex-row gap-4 flex-1">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -172,33 +357,14 @@ const Invoices: React.FC = () => {
                 placeholder="Search invoices..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
+                className="block w-full sm:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:border-coral-500 text-sm"
               />
-            </div>
-            
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Filter className="h-4 w-4 text-gray-400" />
-              </div>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="block w-full sm:w-48 pl-10 pr-8 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-1 focus:ring-coral-500 focus:border-coral-500 text-sm"
-              >
-                <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="deposit_paid">Deposit Paid</option>
-                <option value="partial">Partial</option>
-                <option value="paid">Paid</option>
-                <option value="overdue">Overdue</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
             </div>
           </div>
           
           <button
             onClick={handleCreateInvoice}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-all"
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-offset-2 transition-all"
           >
             <Plus className="h-4 w-4 mr-2" />
             Create Invoice
@@ -272,14 +438,14 @@ const Invoices: React.FC = () => {
             </span>
             <button 
               onClick={() => handleBulkAction('send')}
-              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
             >
               <Mail className="h-3 w-3 mr-1" />
               Send
             </button>
             <button 
               onClick={() => handleBulkAction('delete')}
-              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coral-500 transition-colors"
+              className="inline-flex items-center px-3 py-1 border border-gray-300 text-xs font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-offset-2 transition-colors"
             >
               <Trash2 className="h-3 w-3 mr-1" />
               Delete
@@ -288,138 +454,164 @@ const Invoices: React.FC = () => {
         )}
 
         {/* Invoices Header */}
+        <div className="overflow-x-auto">
         <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-          <div className="flex items-center justify-between px-4 py-2">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
             <div className="flex items-center space-x-4 flex-1">
-              <div className="w-10 flex justify-center">
+              <div className="w-8 shrink-0 flex justify-center">
                 <input
                   type="checkbox"
                   checked={selectedInvoices.length === filteredInvoices.length && filteredInvoices.length > 0}
                   onChange={toggleSelectAll}
-                  className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                  className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
               </div>
-              <div className="w-28">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice #</span>
-              </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Date</span>
-              </div>
-              <div className="w-36 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
-              </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</span>
-              </div>
-              <div className="w-24 text-right">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Due</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Next Payment</span>
-              </div>
-              <div className="w-32 text-center">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
-              </div>
+              {columnHeader('id', 'Invoice #', 'w-32', <>
+                {sortMenuSection('id')}
+                {textMenuSection('id', 'Contains...')}
+                {clearAllMenuSection('id')}
+              </>)}
+              {columnHeader('customer', 'Customer', 'flex-1 min-w-[200px]', <>
+                {sortMenuSection('customer')}
+                {textMenuSection('customer', 'Contains...')}
+                {clearAllMenuSection('customer')}
+              </>)}
+              {columnHeader('dueDate', 'Due Date', 'w-28', <>
+                {sortMenuSection('dueDate')}
+                {optionsMenuSection('Show due in', [
+                  { value: 'all', label: 'Any date' },
+                  { value: '7', label: 'Next 7 days' },
+                  { value: '14', label: 'Next 14 days' },
+                  { value: '30', label: 'Next 30 days' },
+                ], dueDateFilter, (v) => setDueDateFilter(v as DateWindowFilter))}
+                {clearAllMenuSection('dueDate')}
+              </>)}
+              {columnHeader('eventType', 'Event Type', 'w-28', <>
+                {sortMenuSection('eventType')}
+                {optionsMenuSection('Event type', [
+                  { value: 'all', label: 'All types' },
+                  ...eventTypes.map(t => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) })),
+                ], eventTypeFilter, (v) => setEventTypeFilter(v))}
+                {clearAllMenuSection('eventType')}
+              </>)}
+              {columnHeader('status', 'Status', 'w-32', <>
+                {sortMenuSection('status')}
+                {optionsMenuSection('Status', [
+                  { value: 'all', label: 'All statuses' },
+                  { value: 'draft', label: 'Draft' },
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'deposit_paid', label: 'Deposit Paid' },
+                  { value: 'partial', label: 'Partial' },
+                  { value: 'paid', label: 'Paid' },
+                  { value: 'overdue', label: 'Overdue' },
+                  { value: 'cancelled', label: 'Cancelled' },
+                ], statusFilter, (v) => setStatusFilter(v))}
+                {clearAllMenuSection('status')}
+              </>)}
+              {columnHeader('nextPayment', 'Payment Date', 'w-36', <>
+                {sortMenuSection('nextPayment')}
+                {optionsMenuSection('Show due in', [
+                  { value: 'all', label: 'Any date' },
+                  { value: '7', label: 'Next 7 days' },
+                  { value: '14', label: 'Next 14 days' },
+                  { value: '30', label: 'Next 30 days' },
+                ], nextPaymentFilter, (v) => setNextPaymentFilter(v as DateWindowFilter))}
+                {clearAllMenuSection('nextPayment')}
+              </>)}
+              {columnHeader('total', 'Total', 'w-24', <>
+                {sortMenuSection('total')}
+                {textMenuSection('total', 'Contains...')}
+                {clearAllMenuSection('total')}
+              </>)}
+              {columnHeader('lastPayment', 'Last Payment', 'w-28', <>
+                {sortMenuSection('lastPayment')}
+                {textMenuSection('lastPayment', 'Contains...')}
+                {clearAllMenuSection('lastPayment')}
+              </>)}
+              {columnHeader('balance', 'Balance Due', 'w-28', <>
+                {sortMenuSection('balance')}
+                {textMenuSection('balance', 'Contains...')}
+                {clearAllMenuSection('balance')}
+              </>)}
             </div>
-            <div className="w-44">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
+            <div className="w-28 pl-3 shrink-0">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</span>
             </div>
           </div>
         </div>
 
         {/* Invoices List */}
         <div className="space-y-0">
-          {currentInvoices.map((invoice) => (
-            <div key={invoice.id} className="bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors">
+          {currentInvoices.map((invoice, index) => {
+            const dueDate = new Date(invoice.dueDate);
+            const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
+            const nextPaymentSource = invoice.nextPaymentDueDate || invoice.dueDate;
+            const nextPaymentDate = new Date(nextPaymentSource);
+            const formattedNextPayment = `${String(nextPaymentDate.getMonth() + 1).padStart(2, '0')}/${String(nextPaymentDate.getDate()).padStart(2, '0')}/${nextPaymentDate.getFullYear()}`;
+            const isStriped = index % 2 === 1;
+
+            return (
+            <div key={invoice.id} className={`border-l border-r border-b border-gray-200 shadow-sm transition-colors hover:bg-aqua-100/50 ${
+              isStriped ? 'bg-aqua-50' : 'bg-white'
+            }`}>
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-10 flex justify-center">
+                  <div className="w-8 shrink-0 flex justify-center">
                     <input
                       type="checkbox"
                       checked={selectedInvoices.includes(invoice.id)}
                       onChange={() => toggleSelectInvoice(invoice.id)}
-                      className="h-4 w-4 text-coral-600 focus:ring-coral-500 border-gray-300 rounded"
+                      className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                     />
                   </div>
-                  <div className="w-28">
-                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600" onClick={() => handleViewInvoice(invoice.id)}>
+                  <div className="w-32 shrink-0 border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewInvoice(invoice.id)}>
                       {invoice.id}
                     </span>
                   </div>
-                  <div className="w-24 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(invoice.issueDate)}</span>
+                  <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">
+                    <span className="text-sm font-medium text-gray-700 truncate block">{invoice.firstName} {invoice.lastName}</span>
                   </div>
-                  <div className="w-36 text-left">
-                    <span className="text-sm font-medium text-gray-700">{invoice.firstName} {invoice.lastName}</span>
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700">{formattedDueDate}</span>
                   </div>
-                  <div className="w-24 text-left">
-                    <span className="text-sm text-gray-700">{invoice.eventType}</span>
+                  <div className="w-28 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700 capitalize">{invoice.eventType}</span>
                   </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.total)}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.amountPaid)}</span>
-                  </div>
-                  <div className="w-24 text-right">
-                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.balance)}</span>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(invoice.dueDate)}</span>
-                  </div>
-                  <div className="w-32 flex justify-center">
+                  <div className="w-32 shrink-0 text-left border-r border-gray-200">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getInvoiceStatusColor(invoice.status)}`}>
                       {getStatusIcon(invoice.status)}
                       {getInvoiceStatusText(invoice.status)}
                     </span>
                   </div>
+                  <div className="w-36 shrink-0 text-left border-r border-gray-200">
+                    <span className="text-sm text-gray-700">{formattedNextPayment}</span>
+                  </div>
+                  <div className="w-24 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.total)}</span>
+                  </div>
+                  <div className="w-28 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.amountPaid)}</span>
+                  </div>
+                  <div className="w-28 shrink-0 text-right border-r border-gray-200 pr-3">
+                    <span className="text-sm font-medium text-gray-900">{formatCurrency(invoice.balance)}</span>
+                  </div>
                 </div>
-                <div className="w-44 flex justify-end space-x-2">
-                  <button
-                    onClick={() => handleViewInvoice(invoice.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="View"
-                  >
-                    <Eye className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleEditInvoice(invoice.id)}
-                    className="text-coral-600 hover:text-coral-900 transition-colors"
-                    title="Edit"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleSendInvoice(invoice.id)}
-                    className="text-mint-600 hover:text-mint-900 transition-colors"
-                    title="Send"
-                  >
-                    <Mail className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDownloadInvoice(invoice.id)}
-                    className="text-aqua-600 hover:text-aqua-900 transition-colors"
-                    title="Download"
-                  >
-                    <Download className="h-4 w-4" />
-                  </button>
+                <div className="w-28 shrink-0 flex justify-start pl-3">
                   <button
                     onClick={() => handleDeleteInvoice(invoice.id)}
-                    className="text-pink-600 hover:text-pink-900 transition-colors"
+                    className="inline-flex items-center px-2 py-1 text-xs font-medium text-coral-600 rounded border border-coral-300 bg-coral-100 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow hover:bg-coral-200 hover:border-coral-400"
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Delete
                   </button>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
+        </div>
         </div>
 
         {/* No Results */}
@@ -480,7 +672,6 @@ const Invoices: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 };

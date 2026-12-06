@@ -249,7 +249,7 @@ const CustomerDetail: React.FC = () => {
       case 'accepted': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-pink-100 text-pink-800';
+      case 'rejected': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       case 'paid': return 'bg-mint-100 text-mint-800';
       case 'deposit-paid': return 'bg-coral-100 text-coral-800';
@@ -611,7 +611,7 @@ return (
                             type="date"
                             value={editedBirthday}
                             onChange={(e) => setEditedBirthday(e.target.value)}
-                            className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-aqua-500 focus:border-aqua-500 text-sm"
+                            className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-aqua-500 focus:border-aqua-500 text-sm"
                           />
                         ) : (
                           <div className="text-sm text-gray-500">
@@ -659,7 +659,7 @@ return (
                             type="date"
                             value={editedAnniversary}
                             onChange={(e) => setEditedAnniversary(e.target.value)}
-                            className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-mint-500 focus:border-mint-500 text-sm"
+                            className="mt-1 block w-full px-2 py-1 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-mint-500 focus:border-mint-500 text-sm"
                           />
                         ) : (
                           <div className="text-sm text-gray-500">
@@ -731,7 +731,7 @@ return (
                           </div>
                           <div className="flex items-center">
                             <Package className="h-4 w-4 mr-2 text-gray-400" />
-                            {order.eventType}
+                            <span className="capitalize">{order.eventType}</span>
                           </div>
                           <div className="flex items-center">
                             <DollarSign className="h-4 w-4 mr-2 text-gray-400" />
@@ -787,7 +787,7 @@ return (
                           </div>
                           <div className="flex items-center">
                             <Package className="h-4 w-4 mr-2 text-gray-400" />
-                            {quote.eventType}
+                            <span className="capitalize">{quote.eventType}</span>
                           </div>
                           <div className="flex items-center">
                             <DollarSign className="h-4 w-4 mr-2 text-gray-400" />
