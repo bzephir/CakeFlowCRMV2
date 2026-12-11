@@ -18,7 +18,6 @@ import {
   MapPin,
   Users,
   Truck,
-  Hourglass,
   Package
 } from 'lucide-react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -64,7 +63,7 @@ const Invoice: React.FC = () => {
   const { addInvoice, updateInvoice, getInvoiceById } = useInvoiceContext();
   const { id } = useParams();
   const location = useLocation();
-  const isNewInvoice = id === 'new';
+  const isNewInvoice = location.pathname === '/invoice/new' || id === 'new';
   
   // Get invoice number from location state if creating new invoice
   const invoiceNumber = location.state?.invoiceNumber || (isNewInvoice ? generateDocumentNumber('invoice') : id);
@@ -281,6 +280,28 @@ const Invoice: React.FC = () => {
       balance
     });
   };
+
+  if (isNewInvoice) {
+    return (
+      <div className="flex-1 overflow-hidden">
+        <Header title="Create Invoice" />
+        <div className="p-6">
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <h2 className="text-lg font-semibold text-gray-900">Invoice setup is required</h2>
+            <p className="mt-2 text-sm text-gray-600">
+              This project has no invoices table yet. Invoices will be available after an approved quote is converted to an order and invoice storage is configured.
+            </p>
+            <button
+              onClick={() => navigate('/orders')}
+              className="mt-4 rounded-md bg-coral-500 px-4 py-2 text-sm font-medium text-white hover:bg-coral-600"
+            >
+              View orders
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 overflow-hidden print:block">

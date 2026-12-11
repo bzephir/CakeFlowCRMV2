@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { mockOrdersList } from '../data/mockData';
 import { formatCurrency } from '../utils/formatters';
-import { generateDocumentNumber } from '../utils/documentNumbering';
+import { listOrders, OrderListItem } from '../services/jobService';
+import { useToast } from '../components/ToastProvider';
 import { Plus, Search, Mail, Trash2, FileText, Clock, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, MoreVertical, Check } from 'lucide-react';
 
 type SortKey = 'id' | 'customerName' | 'dueDate' | 'eventType' | 'status' | 'total' | 'balance';
@@ -21,6 +21,9 @@ const STATUS_ORDER: Record<string, number> = {
 
 const Orders: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [orders, setOrders] = useState<OrderListItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
@@ -33,8 +36,17 @@ const Orders: React.FC = () => {
   const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all');
   const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customerName: '', total: '', balance: '' });
 
-  // Use centralized mock data
-  const orders = mockOrdersList;
+  useEffect(() => {
+    let active = true;
+    void listOrders().then(rows => {
+      if (active) setOrders(rows);
+    }).catch(error => {
+      if (active) showToast(error instanceof Error ? error.message : 'Unable to load orders.', 'error');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [showToast]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -62,12 +74,6 @@ const Orders: React.FC = () => {
 
   const handleViewOrder = (orderId: string) => {
     navigate(`/orders/${orderId}`);
-  };
-
-  const handleCreateOrder = () => {
-    const newOrderNumber = generateDocumentNumber('order');
-    console.log('Creating new order with number:', newOrderNumber);
-    navigate('/orders/new', { state: { orderNumber: newOrderNumber } });
   };
 
   const handleDeleteOrder = (orderId: string) => {
@@ -110,13 +116,14 @@ const Orders: React.FC = () => {
 
   const filteredOrders = orders.filter(order => {
     const matchesSearch = order.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         order.id.includes(searchTerm);
+                         order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         order.id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
     const matchesEventType = eventTypeFilter === 'all' || order.eventType === eventTypeFilter;
 
     let matchesDueDate = true;
     if (dueDateFilter !== 'all') {
-      const due = new Date((order as any).dueDate || order.eventDate);
+      const due = new Date(order.dueDate || order.eventDate);
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
       const end = new Date(startOfToday);
@@ -128,7 +135,7 @@ const Orders: React.FC = () => {
       const t = textFilters[key];
       return !t || value.toLowerCase().includes(t.toLowerCase());
     };
-    const matchesId = matchesText('id', order.id);
+    const matchesId = matchesText('id', order.orderNumber);
     const matchesCustomer = matchesText('customerName', order.customerName);
     const matchesTotal = matchesText('total', `${formatCurrency(order.total)} ${order.total}`);
     const matchesBalance = matchesText('balance', `${formatCurrency(order.balance || 0)} ${order.balance ?? 0}`);
@@ -142,10 +149,10 @@ const Orders: React.FC = () => {
     const { key, direction } = sortConfig;
     const val = (o: typeof orders[number]): string | number | null => {
       switch (key) {
-        case 'id': return o.id;
+        case 'id': return o.orderNumber;
         case 'customerName': return o.customerName.toLowerCase();
         case 'dueDate': {
-          const t = new Date((o as any).dueDate || o.eventDate).getTime();
+          const t = new Date(o.dueDate || o.eventDate).getTime();
           return isNaN(t) ? null : t;
         }
         case 'eventType': return (o.eventType || '').toLowerCase();
@@ -345,11 +352,11 @@ const Orders: React.FC = () => {
           </div>
           
           <button
-            onClick={handleCreateOrder}
+            onClick={() => navigate('/quotes')}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-offset-2 transition-all"
           >
             <Plus className="h-4 w-4 mr-2" />
-            Create Order
+            Create from Approved Quote
           </button>
         </div>
 
@@ -508,8 +515,12 @@ const Orders: React.FC = () => {
 
         {/* Orders List */}
         <div className="space-y-0">
+          {loading && <div role="status" className="border border-gray-200 bg-white p-6 text-center text-gray-600">Loading orders...</div>}
+          {!loading && currentOrders.length === 0 && (
+            <div className="border border-gray-200 bg-white p-6 text-center text-gray-600">No orders found. Orders are created from approved quotes.</div>
+          )}
           {currentOrders.map((order, index) => {
-            const dueDate = new Date((order as any).dueDate || order.eventDate);
+            const dueDate = new Date(order.dueDate || order.eventDate);
             const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
             const isStriped = index % 2 === 1;
 
@@ -529,7 +540,7 @@ const Orders: React.FC = () => {
                   </div>
                   <div className="w-32 shrink-0 border-r border-gray-200">
                     <span className="text-sm font-medium text-gray-700 cursor-pointer hover:text-aqua-600 transition-colors" onClick={() => handleViewOrder(order.id)}>
-                      {order.id}
+                      {order.orderNumber}
                     </span>
                   </div>
                   <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">

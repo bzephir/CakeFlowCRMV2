@@ -114,7 +114,7 @@ const CustomerDetail: React.FC = () => {
       id: '2024-001',
       eventType: 'Wedding',
       eventDate: '2024-06-15',
-      status: 'accepted',
+      status: 'approved',
       total: 642.00,
       createdAt: '2024-01-15',
       expiryDate: '2024-02-15'
@@ -246,10 +246,10 @@ const CustomerDetail: React.FC = () => {
       case 'confirmed': return 'bg-coral-100 text-coral-800';
       case 'quoted': return 'bg-pink-100 text-pink-800';
       case 'inquiry': return 'bg-gray-100 text-gray-800';
-      case 'accepted': return 'bg-mint-100 text-mint-800';
+      case 'approved': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-coral-100 text-coral-800';
+      case 'declined': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       case 'paid': return 'bg-mint-100 text-mint-800';
       case 'deposit-paid': return 'bg-coral-100 text-coral-800';

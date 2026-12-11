@@ -1,6 +1,4 @@
-import { Inquiry, InquiryAction, CelebrationInquiryDetails, WeddingInquiryDetails, CorporateInquiryDetails, Invoice, Order, Quote } from '../types';
-import { FormCategory } from "../pages/Forms";
-import { FormTemplate } from "../types/formtemplate";
+import { Inquiry, CelebrationInquiryDetails, WeddingInquiryDetails, CorporateInquiryDetails, Invoice } from '../types';
 
 
 // Customer interface for mock data
@@ -90,14 +88,6 @@ interface MockOrderDetail {
   details?: CelebrationInquiryDetails | WeddingInquiryDetails | CorporateInquiryDetails;
   status: 'inquiry' | 'quoted' | 'confirmed' | 'in-production' | 'completed' | 'cancelled';
 }
-interface FormTemplate {
-  id: string;
-  title: string;
-  category: FormCategory;
-  createdAt: string;
-  // description?: string; // add if needed
-}
-
 //Mock Reort Data
 // src/data/mockData.ts
 
@@ -261,7 +251,7 @@ export const mockInquiries: Inquiry[] = [
     id: 'INQ-2025-003',
     type:'corporate',
     eventType: 'corporate',
-    status: 'contacted',
+    status: 'in_review',
     firstName: 'Jennifer',
     lastName: 'Williams',
     email: 'j.williams@techcorp.com',
@@ -447,7 +437,7 @@ export const mockInquiries: Inquiry[] = [
     id: 'INQ-2025-005',
     type:'wedding',
     eventType: 'wedding',
-    status: 'converted',
+    status: 'booked',
     firstName: 'Amanda',
     lastName: 'Foster',
     email: 'amanda.foster@email.com',
@@ -614,7 +604,7 @@ interface MockQuoteDetail {
   customerNotes?: string;
   internalNotes?: string;
   termsConditions: string;
-  status: 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired';
+  status: 'draft' | 'sent' | 'approved' | 'declined' | 'expired';
   details?: CelebrationInquiryDetails | WeddingInquiryDetails | CorporateInquiryDetails;
 }
 
@@ -1487,7 +1477,7 @@ export const mockSampleQuotesDetail: MockQuoteDetail[] = [
     customerNotes: 'This is a surprise party for my wife\'s 40th birthday. She absolutely loves chocolate, especially dark chocolate. Please keep the design elegant and sophisticated.',
     internalNotes: 'Customer emphasized surprise element. Coordinate pickup timing carefully. Wife has preference for dark chocolate over milk chocolate.',
     termsConditions: 'Payment terms: 50% deposit required to confirm order. Final payment due 7 days before pickup date. Cancellations within 48 hours are subject to 25% fee.',
-    status: 'accepted',
+    status: 'approved',
     eventType: 'celebration',
     details: {
       occasion: 'Birthday',
@@ -1582,7 +1572,7 @@ export const mockQuotesList = [
     issueDate: '2025-01-10',
     expiryDate: '2025-02-10',
     amount: 134.82,
-    status: 'accepted',
+    status: 'approved',
     eventDate: '2025-01-16',
     dueDate: '2025-01-09',
     eventType: 'celebration',
@@ -1610,7 +1600,7 @@ export const mockQuotesList = [
     issueDate: '2024-12-20',
     expiryDate: '2025-01-20',
     amount: 280.00,
-    status: 'rejected',
+    status: 'declined',
     eventDate: '2025-01-18',
     dueDate: '2025-01-11',
     eventType: 'celebration',
@@ -1638,7 +1628,7 @@ export const mockQuotesList = [
     issueDate: '2024-12-10',
     expiryDate: '2025-01-10',
     amount: 200.00,
-    status: 'accepted',
+    status: 'approved',
     eventDate: '2024-12-28',
     dueDate: '2024-12-21',
     eventType: 'celebration',
@@ -1680,7 +1670,7 @@ export const mockQuotesList = [
     issueDate: '2024-11-25',
     expiryDate: '2024-12-25',
     amount: 420.00,
-    status: 'accepted',
+    status: 'approved',
     eventDate: '2024-12-12',
     dueDate: '2024-12-05',
     eventType: 'corporate',

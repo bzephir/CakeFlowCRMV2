@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { mockSampleQuoteDetail, mockSampleQuotesDetail, mockQuotesList } from '../data/mockData';
-import { generateDocumentNumber } from '../utils/documentNumbering';
-import { formatDate, formatCurrency } from '../utils/formatters';
+import { formatCurrency } from '../utils/formatters';
+import { listQuotes, QuoteListItem } from '../services/jobService';
+import { useToast } from '../components/ToastProvider';
 import { Plus, Search, Trash2, FileText, Clock, Receipt, CheckCircle2, XCircle, AlertCircle, DollarSign, TrendingUp, Mail, MoreVertical, Check } from 'lucide-react';
 
 type QuoteSortKey = 'id' | 'customer' | 'dueDate' | 'eventType' | 'status' | 'amount';
@@ -13,13 +13,16 @@ type DueDateFilter = 'all' | '7' | '14' | '30';
 const QUOTE_STATUS_ORDER: Record<string, number> = {
   draft: 0,
   sent: 1,
-  accepted: 2,
-  rejected: 3,
+  approved: 2,
+  declined: 3,
   expired: 4,
 };
 
 const Quotes: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [quotes, setQuotes] = useState<QuoteListItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedQuotes, setSelectedQuotes] = useState<string[]>([]);
@@ -32,14 +35,24 @@ const Quotes: React.FC = () => {
   const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all');
   const [textFilters, setTextFilters] = useState<Record<string, string>>({ id: '', customer: '', amount: '' });
 
-  const quotes = mockQuotesList;
+  useEffect(() => {
+    let active = true;
+    void listQuotes().then(rows => {
+      if (active) setQuotes(rows);
+    }).catch(error => {
+      if (active) showToast(error instanceof Error ? error.message : 'Unable to load quotes.', 'error');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [showToast]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'accepted': return 'bg-mint-100 text-mint-800';
+      case 'approved': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-coral-100 text-coral-800';
+      case 'declined': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -47,10 +60,10 @@ const Quotes: React.FC = () => {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'accepted': return <CheckCircle2 className="h-4 w-4 mr-1" />;
+      case 'approved': return <CheckCircle2 className="h-4 w-4 mr-1" />;
       case 'sent': return <Mail className="h-4 w-4 mr-1" />;
       case 'draft': return <FileText className="h-4 w-4 mr-1" />;
-      case 'rejected': return <XCircle className="h-4 w-4 mr-1" />;
+      case 'declined': return <XCircle className="h-4 w-4 mr-1" />;
       case 'expired': return <Clock className="h-4 w-4 mr-1" />;
       default: return <AlertCircle className="h-4 w-4 mr-1" />;
     }
@@ -61,29 +74,7 @@ const Quotes: React.FC = () => {
   };
 
   const handleCreateQuote = () => {
-    const newQuoteNumber = generateDocumentNumber('quote');
-    console.log('Creating new quote with number:', newQuoteNumber);
-    navigate('/quotes/new', { state: { quoteNumber: newQuoteNumber } });
-  };
-
-  const handleEditQuote = (quoteId: string) => {
-    navigate(`/quotes/${quoteId}/edit`);
-  };
-
-  const handleSendQuote = (quoteId: string) => {
-    alert(`Email quote ${quoteId} to customer`);
-  };
-
-  const handleConvertToInvoice = (quoteId: string) => {
-    const newInvoiceNumber = generateDocumentNumber('invoice');
-    console.log('Converting quote to invoice with number:', newInvoiceNumber);
-    navigate('/invoice/new', { state: { convertedFromQuote: quoteId, invoiceNumber: newInvoiceNumber } });
-  };
-
-  const handleDuplicateQuote = (quoteId: string) => {
-    const newQuoteNumber = generateDocumentNumber('quote');
-    console.log('Duplicating quote with new number:', newQuoteNumber);
-    alert(`Duplicate quote ${quoteId} as ${newQuoteNumber}`);
+    navigate('/quotes/new');
   };
 
   const handleDeleteQuote = (quoteId: string) => {
@@ -127,13 +118,14 @@ const Quotes: React.FC = () => {
   const filteredQuotes = quotes.filter(quote => {
     const matchesSearch = quote.customer.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          quote.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         quote.id.includes(searchTerm);
+                         quote.quoteNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         quote.id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === 'all' || quote.status === statusFilter;
     const matchesEventType = eventTypeFilter === 'all' || quote.eventType === eventTypeFilter;
 
     let matchesDueDate = true;
     if (dueDateFilter !== 'all') {
-      const due = new Date((quote as any).dueDate || quote.eventDate);
+      const due = new Date(quote.dueDate || quote.eventDate);
       const startOfToday = new Date();
       startOfToday.setHours(0, 0, 0, 0);
       const end = new Date(startOfToday);
@@ -145,7 +137,7 @@ const Quotes: React.FC = () => {
       const t = textFilters[key];
       return !t || value.toLowerCase().includes(t.toLowerCase());
     };
-    const matchesId = matchesText('id', quote.id);
+    const matchesId = matchesText('id', quote.quoteNumber);
     const matchesCustomer = matchesText('customer', quote.customer);
     const matchesAmount = matchesText('amount', `${formatCurrency(quote.amount)} ${quote.amount}`);
 
@@ -158,10 +150,10 @@ const Quotes: React.FC = () => {
     const { key, direction } = sortConfig;
     const val = (q: typeof quotes[number]): string | number | null => {
       switch (key) {
-        case 'id': return q.id;
+        case 'id': return q.quoteNumber;
         case 'customer': return q.customer.toLowerCase();
         case 'dueDate': {
-          const t = new Date((q as any).dueDate || q.eventDate).getTime();
+          const t = new Date(q.dueDate || q.eventDate).getTime();
           return isNaN(t) ? null : t;
         }
         case 'eventType': return (q.eventType || '').toLowerCase();
@@ -304,8 +296,8 @@ const Quotes: React.FC = () => {
     const totalAmount = filteredQuotes.reduce((sum, quote) => sum + quote.amount, 0);
     const draftCount = filteredQuotes.filter(q => q.status === 'draft').length;
     const sentCount = filteredQuotes.filter(q => q.status === 'sent').length;
-    const acceptedCount = filteredQuotes.filter(q => q.status === 'accepted').length;
-    const rejectedCount = filteredQuotes.filter(q => q.status === 'rejected').length;
+    const acceptedCount = filteredQuotes.filter(q => q.status === 'approved').length;
+    const rejectedCount = filteredQuotes.filter(q => q.status === 'declined').length;
     const expiredCount = filteredQuotes.filter(q => q.status === 'expired').length;
 
     const today = new Date();
@@ -408,7 +400,7 @@ const Quotes: React.FC = () => {
               </div>
             </div>
             <div className="ml-3">
-              <p className="text-sm font-medium text-gray-500">Accepted</p>
+              <p className="text-sm font-medium text-gray-500">Approved</p>
               <p className="text-lg font-semibold text-gray-900">{quoteStats.acceptedCount}</p>
             </div>
           </div>
@@ -521,8 +513,8 @@ const Quotes: React.FC = () => {
                 { value: 'all', label: 'All statuses' },
                 { value: 'draft', label: 'Draft' },
                 { value: 'sent', label: 'Sent' },
-                { value: 'accepted', label: 'Accepted' },
-                { value: 'rejected', label: 'Rejected' },
+                { value: 'approved', label: 'Approved' },
+                { value: 'declined', label: 'Declined' },
                 { value: 'expired', label: 'Expired' },
               ], statusFilter, (v) => setStatusFilter(v))}
               {clearAllMenuSection('status')}
@@ -541,8 +533,12 @@ const Quotes: React.FC = () => {
 
       {/* Quotes List */}
       <div className="space-y-0">
+        {loading && <div role="status" className="border border-gray-200 bg-white p-6 text-center text-gray-600">Loading quotes...</div>}
+        {!loading && currentQuotes.length === 0 && (
+          <div className="border border-gray-200 bg-white p-6 text-center text-gray-600">No quotes found.</div>
+        )}
         {currentQuotes.map((quote, index) => {
-          const dueDate = new Date((quote as any).dueDate || quote.eventDate);
+          const dueDate = new Date(quote.dueDate || quote.eventDate);
           const formattedDueDate = `${String(dueDate.getMonth() + 1).padStart(2, '0')}/${String(dueDate.getDate()).padStart(2, '0')}/${dueDate.getFullYear()}`;
           const isStriped = index % 2 === 1;
 
@@ -569,7 +565,7 @@ const Quotes: React.FC = () => {
                       }}
                       className="text-sm font-medium text-gray-700 hover:text-aqua-600 transition-colors"
                     >
-                      {quote.id}
+                      {quote.quoteNumber}
                     </a>
                   </div>
                   <div className="flex-1 min-w-[200px] text-left border-r border-gray-200">

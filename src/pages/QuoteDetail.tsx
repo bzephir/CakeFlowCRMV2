@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { mockSampleQuoteDetail, mockSampleQuotesDetail } from '../data/mockData';
 import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
-import { generateDocumentNumber } from '../utils/documentNumbering';
+import { approveQuote, ApprovalMethod, convertQuoteToOrder, declineQuote, getQuote, QuoteDetailRecord } from '../services/jobService';
+import { useToast } from '../components/ToastProvider';
 import { 
   ArrowLeft,
   Edit,
@@ -21,9 +21,6 @@ import {
   Truck,
   MapPin,
   Users,
-  MessageSquare,
-  Calculator,
-  Percent,
   Calendar,
   Tag,
   Utensils,
@@ -44,8 +41,11 @@ import {
 const QuoteDetail: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [quote, setQuote] = useState<any | null>(null);
+  const { showToast } = useToast();
+  const [quote, setQuote] = useState<QuoteDetailRecord | null>(null);
   const [loading, setLoading] = useState(true);
+  const [approvalMethod, setApprovalMethod] = useState<ApprovalMethod>('email');
+  const [actionLoading, setActionLoading] = useState(false);
 
   const renderWeddingDetails = (details: WeddingInquiryDetails) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -287,24 +287,28 @@ const QuoteDetail: React.FC = () => {
   );
 
   useEffect(() => {
-    // In a real application, you would fetch the quote data from an API
-    // using the 'id' from useParams. For now, we use mock data.
-    const foundQuote = mockSampleQuotesDetail.find(quote => quote.id === id);
-    if (foundQuote) {
-      setQuote(foundQuote);
-    } else {
-      // Simulate a "not found" scenario for other IDs
-      setQuote(null);
-    }
-    setLoading(false);
-  }, [id]);
+    if (!id) return;
+    let active = true;
+    setLoading(true);
+    void getQuote(id).then(loadedQuote => {
+      if (active) setQuote(loadedQuote);
+    }).catch(error => {
+      if (active) {
+        setQuote(null);
+        showToast(error instanceof Error ? error.message : 'Unable to load quote details.', 'error');
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [id, showToast]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'accepted': return 'bg-mint-100 text-mint-800';
+      case 'approved': return 'bg-mint-100 text-mint-800';
       case 'sent': return 'bg-aqua-100 text-aqua-800';
       case 'draft': return 'bg-gray-100 text-gray-800';
-      case 'rejected': return 'bg-coral-100 text-coral-800';
+      case 'declined': return 'bg-coral-100 text-coral-800';
       case 'expired': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -312,10 +316,10 @@ const QuoteDetail: React.FC = () => {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'accepted': return <CheckCircle2 className="h-4 w-4 mr-1" />;
+      case 'approved': return <CheckCircle2 className="h-4 w-4 mr-1" />;
       case 'sent': return <Mail className="h-4 w-4 mr-1" />;
       case 'draft': return <FileText className="h-4 w-4 mr-1" />;
-      case 'rejected': return <AlertCircle className="h-4 w-4 mr-1" />;
+      case 'declined': return <AlertCircle className="h-4 w-4 mr-1" />;
       case 'expired': return <Clock className="h-4 w-4 mr-1" />;
       default: return <AlertCircle className="h-4 w-4 mr-1" />;
     }
@@ -323,41 +327,64 @@ const QuoteDetail: React.FC = () => {
 
   const handleEditQuote = () => {
     if (quote) {
-      console.log('Edit quote:', quote.id);
-      // navigate(`/quotes/${quote.id}/edit`); // Placeholder for edit page
-      alert(`Editing quote ${quote.id}`);
+      navigate(`/quotes/${quote.id}/edit`);
     }
   };
 
   const handleSendQuote = () => {
     if (quote) {
-      console.log('Send quote:', quote.id);
-      alert(`Sending quote ${quote.id} to ${quote.customer.email}`);
+      showToast('Email delivery is not connected yet.', 'error');
     }
   };
 
   const handleDownloadPDF = () => {
     if (quote) {
-      console.log('Download PDF for quote:', quote.id);
-      alert(`Downloading PDF for quote ${quote.id}`);
+      showToast('PDF export is not connected yet.', 'error');
     }
   };
 
   const handleConvertToOrder = () => {
-    if (quote) {
-      const newOrderNumber = generateDocumentNumber('order');
-      console.log('Convert to order:', quote.id);
-      alert(`Converting quote ${quote.id} to order ${newOrderNumber}`);
-      // navigate('/orders/new', { state: { convertedFromQuote: quote.id, orderNumber: newOrderNumber } });
-    }
+    if (!quote || quote.status !== 'approved' || actionLoading) return;
+    setActionLoading(true);
+    void convertQuoteToOrder(quote.id).then(order => {
+      showToast(`Order ${order.orderNumber} created.`, 'success');
+      navigate(`/orders/${order.id}`);
+    }).catch(error => {
+      showToast(error instanceof Error ? error.message : 'Unable to create the order.', 'error');
+    }).finally(() => {
+      setActionLoading(false);
+    });
+  };
+
+  const handleApproveQuote = () => {
+    if (!quote || actionLoading) return;
+    setActionLoading(true);
+    void approveQuote(quote.id, approvalMethod).then(async () => {
+      setQuote(await getQuote(quote.id));
+      showToast('Quote approval recorded.', 'success');
+    }).catch(error => {
+      showToast(error instanceof Error ? error.message : 'Unable to approve the quote.', 'error');
+    }).finally(() => {
+      setActionLoading(false);
+    });
+  };
+
+  const handleDeclineQuote = () => {
+    if (!quote || actionLoading) return;
+    setActionLoading(true);
+    void declineQuote(quote.id).then(async () => {
+      setQuote(await getQuote(quote.id));
+      showToast('Quote marked as declined.', 'success');
+    }).catch(error => {
+      showToast(error instanceof Error ? error.message : 'Unable to decline the quote.', 'error');
+    }).finally(() => {
+      setActionLoading(false);
+    });
   };
 
   const handleDuplicateQuote = () => {
     if (quote) {
-      const newQuoteNumber = generateDocumentNumber('quote');
-      console.log('Duplicate quote:', quote.id);
-      alert(`Duplicating quote ${quote.id} as ${newQuoteNumber}`);
-      // navigate('/quotes/new', { state: { duplicateFrom: quote.id, quoteNumber: newQuoteNumber } });
+      showToast('Quote duplication is not connected yet.', 'error');
     }
   };
 
@@ -398,7 +425,7 @@ const QuoteDetail: React.FC = () => {
 
   return (
     <div className="flex-1 overflow-hidden">
-      <Header title={`Quote ${quote.id}`} />
+      <Header title={`Quote ${quote.quoteNumber}`} />
       
       <div className="p-6">
         {/* Back Button */}
@@ -423,7 +450,7 @@ const QuoteDetail: React.FC = () => {
                     </div>
                     <div>
                       <h2 className="text-xl font-semibold text-gray-900 mb-1">
-                        Quote #{quote.id}
+                        Quote #{quote.quoteNumber}
                       </h2>
                       <div className="flex items-center space-x-3 mb-2">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(quote.status)}`}>
@@ -444,6 +471,19 @@ const QuoteDetail: React.FC = () => {
                           Expires: {formatDate(quote.expiryDate)}
                         </div>
                       </div>
+                      {quote.inquiryId && (
+                        <button
+                          onClick={() => navigate(`/inquiries/${quote.inquiryId}`)}
+                          className="mt-2 text-sm font-medium text-aqua-700 hover:text-aqua-900"
+                        >
+                          Related inquiry: {quote.inquiryNumber || quote.inquiryId}
+                        </button>
+                      )}
+                      {quote.status === 'approved' && (
+                        <p className="mt-2 text-sm text-gray-600">
+                          Approved by {quote.approvedBy || 'customer'} via {quote.approvalMethod} on {quote.approvedAt ? formatDate(quote.approvedAt) : 'unknown date'}
+                        </p>
+                      )}
                     </div>
                   </div>
                   
@@ -464,15 +504,52 @@ const QuoteDetail: React.FC = () => {
                     </button>
                     <button
                       onClick={handleConvertToOrder}
-                      className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
+                      disabled={quote.status !== 'approved' || actionLoading}
+                      className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <DollarSign className="h-4 w-4 mr-1" />
-                      Convert to Order
+                      {quote.status === 'approved' ? 'Convert to Order' : 'Approval Required'}
                     </button>
                   </div>
                 </div>
               </div>
             </div>
+
+            {(quote.status === 'draft' || quote.status === 'sent') && (
+              <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-5">
+                <h3 className="text-sm font-semibold text-gray-900">Record customer approval</h3>
+                <p className="mt-1 text-sm text-gray-600">Approval is recorded by staff on the customer&apos;s behalf.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <label className="text-sm text-gray-700" htmlFor="approval-method">Approval method</label>
+                  <select
+                    id="approval-method"
+                    value={approvalMethod}
+                    onChange={event => setApprovalMethod(event.target.value as ApprovalMethod)}
+                    className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+                  >
+                    <option value="email">Email</option>
+                    <option value="phone">Phone</option>
+                    <option value="in_person">In person</option>
+                    <option value="portal">Portal</option>
+                    <option value="text">Text</option>
+                  </select>
+                  <button
+                    onClick={handleApproveQuote}
+                    disabled={actionLoading}
+                    className="rounded-md bg-mint-600 px-3 py-2 text-sm font-medium text-white hover:bg-mint-700 disabled:opacity-50"
+                  >
+                    Mark approved
+                  </button>
+                  <button
+                    onClick={handleDeclineQuote}
+                    disabled={actionLoading}
+                    className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    Mark declined
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Customer & Event Details */}
             <div className="bg-white shadow-sm rounded-lg border border-gray-200">
@@ -660,10 +737,11 @@ const QuoteDetail: React.FC = () => {
                   </button>
                   <button
                     onClick={handleConvertToOrder}
-                    className="w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
+                    disabled={quote.status !== 'approved' || actionLoading}
+                    className="w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <DollarSign className="h-4 w-4 mr-2" />
-                    Convert to Order
+                    {quote.status === 'approved' ? 'Convert to Order' : 'Approval Required'}
                   </button>
                   <button
                     onClick={handleDuplicateQuote}

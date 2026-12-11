@@ -1,29 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { mockSampleOrder, mockSampleOrdersDetail } from '../data/mockData';
 import { formatDate, formatTime, formatCurrency } from '../utils/formatters';
-import { generateDocumentNumber } from '../utils/documentNumbering';
+import { getOrder, OrderDetailRecord } from '../services/jobService';
+import { useToast } from '../components/ToastProvider';
 import { 
   ArrowLeft,
   Edit,
-  Copy,
-  Mail,
-  Download,
   Trash2,
   CheckCircle2, 
   Clock, 
   AlertCircle,
   FileText,
-  DollarSign,
   Send,
   Package,
   Truck,
   MapPin,
   Users,
   User,
-  MessageSquare,
-  Calculator,
   Calendar,
   Tag,
   Utensils,
@@ -42,21 +36,26 @@ import {
 const OrderDetail: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [order, setOrder] = useState<any | null>(null);
+  const { showToast } = useToast();
+  const [order, setOrder] = useState<OrderDetailRecord | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // In a real application, you would fetch the order data from an API
-    // using the 'id' from useParams. For now, we use mock data.
-    const foundOrder = mockSampleOrdersDetail.find(order => order.id === id);
-    if (foundOrder) {
-      setOrder(foundOrder);
-    } else {
-      // Simulate a "not found" scenario for other IDs
-      setOrder(null);
-    }
-    setLoading(false);
-  }, [id]);
+    if (!id) return;
+    let active = true;
+    setLoading(true);
+    void getOrder(id).then(loadedOrder => {
+      if (active) setOrder(loadedOrder);
+    }).catch(error => {
+      if (active) {
+        setOrder(null);
+        showToast(error instanceof Error ? error.message : 'Unable to load order details.', 'error');
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [id, showToast]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -323,35 +322,13 @@ const OrderDetail: React.FC = () => {
 
   const handleEditOrder = () => {
     if (order) {
-      console.log('Edit order:', order.id);
-      // navigate(`/orders/${order.id}/edit`); // Placeholder for edit page
-      alert(`Editing order ${order.id}`);
+      showToast('Order editing is not connected yet.', 'error');
     }
   };
 
   const handleSendInvoice = () => {
     if (order) {
-      const newInvoiceNumber = generateDocumentNumber('invoice');
-      console.log('Send invoice for order:', order.id);
-      alert(`Creating and sending invoice ${newInvoiceNumber} for order ${order.id}`);
-      // navigate('/invoice/new', { state: { convertedFromOrder: order.id, invoiceNumber: newInvoiceNumber } });
-    }
-  };
-
-  const handleDuplicateOrder = () => {
-    if (order) {
-      const newOrderNumber = generateDocumentNumber('order');
-      console.log('Duplicate order:', order.id);
-      alert(`Duplicating order ${order.id} as ${newOrderNumber}`);
-      // navigate('/orders/new', { state: { duplicateFrom: order.id, orderNumber: newOrderNumber } });
-    }
-  };
-
-  const handleDeleteOrder = () => {
-    if (order && window.confirm(`Are you sure you want to delete order ${order.id}?`)) {
-      console.log('Delete order:', order.id);
-      alert(`Order ${order.id} deleted.`);
-      navigate('/orders'); // Go back to orders list after deletion
+      showToast('Invoice records are unavailable until an invoices table is added.', 'error');
     }
   };
 
@@ -384,7 +361,7 @@ const OrderDetail: React.FC = () => {
 
   return (
     <div className="flex-1 overflow-hidden">
-      <Header title={`Order ${order.id}`} />
+      <Header title={`Order ${order.orderNumber}`} />
       
       <div className="p-6">
         {/* Back Button */}
@@ -409,7 +386,7 @@ const OrderDetail: React.FC = () => {
                     </div>
                     <div>
                       <h2 className="text-xl font-semibold text-gray-900 mb-1">
-                        Order #{order.id}
+                        Order #{order.orderNumber}
                       </h2>
                       <div className="flex items-center space-x-3 mb-2">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.status)}`}>
@@ -421,12 +398,28 @@ const OrderDetail: React.FC = () => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                         <div className="flex items-center text-gray-600">
                           <Calendar className="h-4 w-4 mr-2 text-gray-400" />
-                          Created: {formatDate(order.issueDate)}
+                          Created: {formatDate(order.createdAt)}
                         </div>
                         {/*  <div className="flex items-center text-gray-600">
                           <Clock className="h-4 w-4 mr-2 text-gray-400" />
                           Event Date: {formatDate(order.eventDate)}
                         </div>*/}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                        <button
+                          onClick={() => navigate(`/quotes/${order.quoteId}`)}
+                          className="font-medium text-aqua-700 hover:text-aqua-900"
+                        >
+                          Quote {order.quoteNumber}
+                        </button>
+                        {order.inquiryId && (
+                          <button
+                            onClick={() => navigate(`/inquiries/${order.inquiryId}`)}
+                            className="font-medium text-aqua-700 hover:text-aqua-900"
+                          >
+                            Inquiry {order.inquiryNumber || order.inquiryId}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

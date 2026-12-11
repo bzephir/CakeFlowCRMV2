@@ -2,27 +2,29 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInquiryContext } from '../context/InquiryContext';
 import Header from '../components/Header';
-import { formatDate, formatTime } from '../utils/formatters';
+import { formatTime } from '../utils/formatters';
 import { 
-  Plus, 
   Search, 
   Eye, 
   CakeSlice,
-  Phone,
   Calendar,
-  Clock,
   MessageSquare,
-  ArrowRight,
   CheckSquare,
   AlertCircle,
-  User,
   Building2,
   Cake
 } from 'lucide-react';
 
+const formatEventDate = (value: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.slice(0, 10));
+  if (!match) return '';
+  const [, year, month, day] = match;
+  return `${month}/${day}/${year}`;
+};
+
 const Inquiries: React.FC = () => {
   const navigate = useNavigate();
-  const { inquiries, markAsOpened } = useInquiryContext();
+  const { inquiries, loading, error } = useInquiryContext();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -30,10 +32,9 @@ const Inquiries: React.FC = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'new': return 'bg-coral-100 text-coral-800';
-      case 'opened': return 'bg-aqua-100 text-aqua-800';
-      case 'contacted': return 'bg-mint-100 text-mint-800';
+      case 'in_review': return 'bg-aqua-100 text-aqua-800';
       case 'quoted': return 'bg-pink-100 text-pink-800';
-      case 'converted': return 'bg-purple-100 text-purple-800';
+      case 'booked': return 'bg-purple-100 text-purple-800';
       case 'declined': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -49,12 +50,7 @@ const Inquiries: React.FC = () => {
   };
 
   const handleViewInquiry = (inquiryId: string) => {
-    markAsOpened(inquiryId);
     navigate(`/inquiries/${inquiryId}`);
-  };
-
-  const handleCreateInquiry = () => {
-    navigate('/inquiry-form');
   };
 
   // Filter inquiries based on search term, status, and type
@@ -63,7 +59,8 @@ const Inquiries: React.FC = () => {
     const matchesSearch = fullName.includes(searchTerm.toLowerCase()) ||
                          inquiry.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          inquiry.phone.includes(searchTerm) ||
-                         inquiry.id.toLowerCase().includes(searchTerm.toLowerCase());
+                         inquiry.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (inquiry.inquiryNumber ?? '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === 'all' || inquiry.status === statusFilter;
     const matchesType = typeFilter === 'all' || inquiry.type === typeFilter;
     return matchesSearch && matchesStatus && matchesType;
@@ -102,10 +99,9 @@ const Inquiries: React.FC = () => {
               >
                 <option value="all">All Statuses</option>
                 <option value="new">New</option>
-                <option value="opened">Opened</option>
-                <option value="contacted">Contacted</option>
+                <option value="in_review">In Review</option>
                 <option value="quoted">Quoted</option>
-                <option value="converted">Converted</option>
+                <option value="booked">Booked</option>
                 <option value="declined">Declined</option>
               </select>
             </div>
@@ -156,7 +152,7 @@ const Inquiries: React.FC = () => {
               <div className="ml-3">
                 <p className="text-sm font-medium text-gray-500">In Progress</p>
                 <p className="text-lg font-semibold text-gray-700">
-                  {inquiries.filter(i => i.status === 'opened' || i.status === 'contacted').length}
+                  {inquiries.filter(i => i.status === 'in_review').length}
                 </p>
               </div>
             </div>
@@ -170,9 +166,9 @@ const Inquiries: React.FC = () => {
                 </div>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-500">Converted</p>
+                <p className="text-sm font-medium text-gray-500">Booked</p>
                 <p className="text-lg font-semibold text-gray-700">
-                  {inquiries.filter(i => i.status === 'converted').length}
+                  {inquiries.filter(i => i.status === 'booked').length}
                 </p>
               </div>
             </div>
@@ -199,105 +195,84 @@ const Inquiries: React.FC = () => {
           </div>
         </div>
 
-        {/* Inquiries Header */}
-        <div className="bg-gray-50 rounded-t-lg border border-gray-200 border-b-0">
-          <div className="flex items-center justify-between px-4 py-2">
-            <div className="flex items-center space-x-4 flex-1">
-              <div className="w-40">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Inquiry</span>
-              </div>
-              <div className="w-40 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Date</span>
-              </div>
-              <div className="w-24 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Event Time</span>
-              </div>
-              <div className="w-36 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Fulfillment</span>
-              </div>
-              <div className="w-28 text-center">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</span>
-              </div>
-              <div className="w-28 text-left">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</span>
-              </div>
-            </div>
-            <div className="w-20">
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wider"></span>
-            </div>
-          </div>
-        </div>
+        {loading && <div role="status" className="rounded-md border border-gray-200 bg-white p-6 text-center text-gray-600">Loading inquiries...</div>}
+        {error && <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
-        {/* Inquiries List */}
-        <div className="space-y-0">
-          {sortedInquiries.map((inquiry) => (
-            <div key={inquiry.id} className={`bg-white border-l border-r border-b border-gray-200 shadow-sm overflow-hidden hover:bg-gray-50 transition-colors ${inquiry.status === 'new' ? 'bg-coral-50' : ''}`}>
-              <div className="flex items-center justify-between px-4 py-2">
-                <div className="flex items-center space-x-4 flex-1">
-                  <div className="w-40">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0">
-                        {getTypeIcon(inquiry.type)}
-                      </div>
-                      <div className="ml-2">
-                        <div className="text-sm font-medium text-gray-700">{inquiry.id}</div>
-                      </div>
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-gray-200">
+          <table aria-label="Inquiries" className="w-full min-w-[1070px] table-fixed divide-y divide-gray-200">
+            <colgroup>
+              <col className="w-[150px]" />
+              <col className="w-[150px]" />
+              <col className="w-[105px]" />
+              <col className="w-[110px]" />
+              <col className="w-[95px]" />
+              <col className="w-[150px]" />
+              <col className="w-[105px]" />
+              <col className="w-[115px]" />
+              <col className="w-[90px]" />
+            </colgroup>
+            <thead className="bg-gray-50">
+              <tr>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Inquiry</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Customer</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Event Type</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Event Date</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Event Time</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fulfillment</th>
+                <th scope="col" className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Assigned To</th>
+                <th scope="col" className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 bg-white">
+              {sortedInquiries.map(inquiry => (
+                <tr key={inquiry.id} className={`transition-colors hover:bg-gray-50 ${inquiry.status === 'new' ? 'bg-coral-50' : ''}`}>
+                  <td className="px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0">{getTypeIcon(inquiry.type)}</span>
+                      <span className="truncate text-sm font-medium text-gray-700">{inquiry.inquiryNumber || inquiry.id}</span>
                     </div>
-                  </div>
-                  <div className="w-40 text-left">
-                    <div className="text-sm font-medium text-gray-700">
-                      {inquiry.firstName} {inquiry.lastName}
-                    </div>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700 capitalize">{inquiry.eventType}</span>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">{formatDate(inquiry.eventDate)}</span>
-                  </div>
-                  <div className="w-24 text-left">
-                    {inquiry.eventTime && <span className="text-sm text-gray-700">{formatTime(inquiry.eventTime)}</span>}
-                  </div>
-                  <div className="w-36 text-left">
-                    <span className="text-sm text-gray-700">
+                  </td>
+                  <td className="px-4 py-3 text-sm font-medium text-gray-700">
+                    <span className="block truncate">{inquiry.firstName} {inquiry.lastName}</span>
+                  </td>
+                  <td className="px-4 py-3 text-sm capitalize text-gray-700">
+                    <span className="block truncate">{inquiry.type}</span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">{formatEventDate(inquiry.eventDate)}</td>
+                  <td className="px-4 py-3 text-sm text-gray-700">{inquiry.eventTime ? formatTime(inquiry.eventTime) : ''}</td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    <span className="block truncate">
                       {inquiry.fulfillmentType === 'pickup'
                         ? `Pickup: ${inquiry.pickupTime ? formatTime(inquiry.pickupTime) : 'TBD'}`
                         : `Delivery: ${inquiry.deliveryTime ? formatTime(inquiry.deliveryTime) : 'TBD'}`
                       }
                     </span>
-                  </div>
-                  <div className="w-28 flex justify-center">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(inquiry.status)}`}>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <span className={`inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-xs font-medium ${getStatusColor(inquiry.status)}`}>
                       {inquiry.status}
                     </span>
-                  </div>
-                  <div className="w-28 text-left">
-                    <span className="text-sm text-gray-700">
-                      {inquiry.assignedTo ? inquiry.assignedTo : 'Unassigned'}
-                    </span>
-                  </div>
-                </div>
-                <div className="w-20 flex justify-end">
-                  <button
-                    onClick={() => handleViewInquiry(inquiry.id)}
-                    className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
-                  >
-                    <Eye className="h-3 w-3 mr-1" />
-                    View
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    <span className="block truncate">{inquiry.assignedTo || 'Unassigned'}</span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      onClick={() => handleViewInquiry(inquiry.id)}
+                      className="inline-flex items-center rounded-md border border-transparent bg-gradient-to-r from-coral-400 to-pink-400 px-3 py-1.5 text-xs font-medium text-white transition-all hover:from-coral-500 hover:to-pink-500"
+                    >
+                      <Eye className="mr-1 h-3 w-3" />
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        {filteredInquiries.length === 0 && (
+        {!loading && !error && filteredInquiries.length === 0 && (
           <div className="text-center py-12">
             <div className="text-gray-500 text-lg">No inquiries found</div>
             <div className="text-gray-400 text-sm mt-2">

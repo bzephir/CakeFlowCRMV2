@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import VenueSelector from '../components/VenueSelector';
 import { Venue } from '../types/venue';
-import { checkDateAvailability } from '../utils/dateAvailability';
+import { checkDateAvailability, loadBookedDates } from '../utils/dateAvailability';
+import { createInquiry } from '../services/inquiryService';
+import { useToast } from '../components/ToastProvider';
 import {
   Upload,
   X,
@@ -10,19 +13,27 @@ import {
   Users,
   Palette,
   DollarSign,
-  Camera
+  Camera,
+  Package,
+  Truck
 } from 'lucide-react';
 
 const InquiryForm: React.FC = () => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
   const [formType, setFormType] = useState<'celebration' | 'wedding' | 'corporate'>('celebration');
-  const { isDateUnavailable } = checkDateAvailability;
+  const [dateAvailabilityVersion, setDateAvailabilityVersion] = useState(0);
+  const { isDateUnavailable } = useMemo(checkDateAvailability, [dateAvailabilityVersion]);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
     phone: '',
     eventDate: '',
-    fulfillmentType: 'pickup' | 'delivery',
+    fulfillmentType: 'pickup' as 'pickup' | 'delivery',
     pickupTime: '',
     deliveryTime: '',
     eventTime: '',
@@ -35,21 +46,32 @@ const InquiryForm: React.FC = () => {
     budget: '',
     cakeTasting: false,
     hearAboutUs: '',
+    dietaryNotes: '',
     additionalNotes: ''
   });
 
+  useEffect(() => {
+    void loadBookedDates().then(() => setDateAvailabilityVersion(version => version + 1)).catch(loadError => {
+      showToast(loadError instanceof Error ? loadError.message : 'Unable to load date availability.', 'error');
+    });
+  }, [showToast]);
+
   const occasions = {
     celebration: [
-      'Anniversary', 'Baby Shower', 'Bachelor/Bachelorette', 'Bah Mitzvah',               'Baptism', 'Birthday', 'Bridal Shower', 'Christening', 'Communion',                 'Engagement', 'Farewell', 'Gender Reveal', 'Graduation', 'Holiday',                 'Promotion', 'Quinceanera', 'Religious', 'Retirement', 'Reunion', 'Sweet 16', 'Other'
+      'Anniversary', 'Baby Shower', 'Bachelor/Bachelorette', 'Bah Mitzvah', 'Baptism', 'Birthday',
+      'Bridal Shower', 'Christening', 'Communion', 'Engagement', 'Farewell', 'Gender Reveal',
+      'Graduation', 'Holiday', 'Promotion', 'Quinceanera', 'Religious', 'Retirement',
+      'Reunion', 'Sweet 16', 'Other',
     ],
     wedding: [
       'Wedding Reception', 'Rehearsal Dinner', 'Engagement Party', 'Bridal Shower',
-      'Bachelor/Bachelorette Party', 'Wedding Shower', 'Other'
+      'Bachelor/Bachelorette Party', 'Wedding Shower', 'Other',
     ],
     corporate: [
-      'Corporate Gifting', 'Company Anniversary', 'Product Launch', 'Holiday Party', 'Team Building', 'Thank You', 'Branding', 'Employee Appreciation',
-      'Conference', 'Award Ceremony', 'Client Appreciation', 'Other'
-    ]
+      'Corporate Gifting', 'Company Anniversary', 'Product Launch', 'Holiday Party',
+      'Team Building', 'Thank You', 'Branding', 'Employee Appreciation',
+      'Conference', 'Award Ceremony', 'Client Appreciation', 'Other',
+    ],
   };
 
   const services = [
@@ -60,17 +82,17 @@ const InquiryForm: React.FC = () => {
     'Mini Desserts/Dessert Tables',
     'Wedding Cake',
     'Tiered Cake',
-    'Sheet Cake'
+    'Sheet Cake',
   ];
 
   const budgetRanges = [
     'Under $100',
     '$100 - $250',
-    '$250 - $500', 
+    '$250 - $500',
     '$500 - $1,000',
     '$1,000 - $2,500',
     '$2,500 - $5,000',
-    'Over $5,000'
+    'Over $5,000',
   ];
 
   const referralSources = [
@@ -110,11 +132,75 @@ const InquiryForm: React.FC = () => {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form submitted:', { type: formType, ...formData });
-    // Handle form submission here
-    alert('Inquiry submitted successfully! We\'ll be in touch within 48 hours.');
+    const requiredValues: Array<[string, string]> = [
+      ['First name', formData.firstName.trim()],
+      ['Last name', formData.lastName.trim()],
+      ['Email', formData.email.trim()],
+      ['Phone', formData.phone.trim()],
+      ['Inquiry type', formType],
+      ['Occasion', formData.occasion],
+      ['Event date', formData.eventDate],
+      ['Fulfillment type', formData.fulfillmentType],
+      [formData.fulfillmentType === 'pickup' ? 'Pickup time' : 'Delivery time',
+        formData.fulfillmentType === 'pickup' ? formData.pickupTime : formData.deliveryTime],
+    ];
+    const missing = requiredValues.find(([, value]) => !value);
+    if (missing || formData.services.length === 0) {
+      const message = missing
+        ? `${missing[0]} is required.`
+        : 'Select at least one requested service.';
+      setFormError(message);
+      showToast(message, 'error');
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const venue = formData.selectedVenue;
+      await createInquiry({
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        email: formData.email,
+        phone: formData.phone,
+        type: formType,
+        eventDate: formData.eventDate,
+        fulfillmentType: formData.fulfillmentType,
+        pickupTime: formData.pickupTime || undefined,
+        deliveryTime: formData.deliveryTime || undefined,
+        eventTime: formData.eventTime || undefined,
+        occasion: formData.occasion,
+        venue: venue?.name,
+        address: venue
+          ? [venue.address1, venue.address2, venue.city, venue.state, venue.zip].filter(Boolean).join(', ')
+          : undefined,
+        guestCount: formData.guestCount ? Number(formData.guestCount) : undefined,
+        budget: formData.budget || undefined,
+        theme: formData.theme || undefined,
+        colors: formData.colors || undefined,
+        tasting: formData.cakeTasting,
+        referral: formData.hearAboutUs || undefined,
+        dietaryNotes: formData.dietaryNotes || undefined,
+        additionalNotes: formData.additionalNotes || undefined,
+        source: 'internal',
+        items: formData.services.map(serviceName => ({
+          serviceName,
+          description: '',
+          quantity: 1,
+        })),
+        files: selectedFiles,
+      });
+      showToast('Inquiry submitted and saved as new.', 'success');
+      navigate('/inquiries');
+    } catch (submitError) {
+      const message = submitError instanceof Error ? submitError.message : 'Unable to save the inquiry.';
+      setFormError(message);
+      showToast(message, 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -153,6 +239,7 @@ const InquiryForm: React.FC = () => {
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            {formError && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
             {/* Contact Details */}
             <div>
               <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
@@ -247,105 +334,40 @@ const InquiryForm: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Fulfillment Type *
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fulfillment Type *</label>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className={`flex items-center p-3 border rounded-lg cursor-pointer transition-colors ${
-                      formData.fulfillmentType === 'pickup' 
-                        ? 'border-mint-500 bg-mint-50' 
-                        : 'border-gray-300 hover:border-gray-400'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="fulfillmentType"
-                        value="pickup"
-                        checked={formData.fulfillmentType === 'pickup'}
-                        onChange={handleInputChange}
-                        className="sr-only"
-                      />
+                    <label className={`flex items-center p-3 border rounded-lg cursor-pointer transition-colors ${formData.fulfillmentType === 'pickup' ? 'border-mint-500 bg-mint-50' : 'border-gray-300 hover:border-gray-400'}`}>
+                      <input type="radio" name="fulfillmentType" value="pickup" checked={formData.fulfillmentType === 'pickup'} onChange={handleInputChange} className="sr-only" />
                       <Package className="h-5 w-5 mr-3 text-mint-500" />
-                      <div>
-                        <div className="font-medium text-gray-900">Pickup</div>
-                      </div>
+                      <div><div className="font-medium text-gray-900">Pickup</div></div>
                     </label>
-                    
-                    <label className={`flex items-center p-3 border rounded-lg cursor-pointer transition-colors ${
-                      formData.fulfillmentType === 'delivery' 
-                        ? 'border-coral-500 bg-coral-50' 
-                        : 'border-gray-300 hover:border-gray-400'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="fulfillmentType"
-                        value="delivery"
-                        checked={formData.fulfillmentType === 'delivery'}
-                        onChange={handleInputChange}
-                        className="sr-only"
-                      />
+                    <label className={`flex items-center p-3 border rounded-lg cursor-pointer transition-colors ${formData.fulfillmentType === 'delivery' ? 'border-coral-500 bg-coral-50' : 'border-gray-300 hover:border-gray-400'}`}>
+                      <input type="radio" name="fulfillmentType" value="delivery" checked={formData.fulfillmentType === 'delivery'} onChange={handleInputChange} className="sr-only" />
                       <Truck className="h-5 w-5 mr-3 text-coral-500" />
-                      <div>
-                        <div className="font-medium text-gray-900">Delivery</div>
-                      </div>
+                      <div><div className="font-medium text-gray-900">Delivery</div></div>
                     </label>
                   </div>
                 </div>
-                
+
                 {formData.fulfillmentType === 'pickup' && (
                   <div>
-                    <label htmlFor="pickupTime" className="block text-sm font-medium text-gray-700 mb-1">
-                      Pickup Time *
-                    </label>
-                    <input
-                      type="time"
-                      id="pickupTime"
-                      name="pickupTime"
-                      value={formData.pickupTime}
-                      onChange={handleInputChange}
-                      required
-                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
-                    />
+                    <label htmlFor="pickupTime" className="block text-sm font-medium text-gray-700 mb-1">Pickup Time *</label>
+                    <input type="time" id="pickupTime" name="pickupTime" value={formData.pickupTime} onChange={handleInputChange} required className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500" />
                   </div>
                 )}
-                
                 {formData.fulfillmentType === 'delivery' && (
                   <div>
-                    <label htmlFor="deliveryTime" className="block text-sm font-medium text-gray-700 mb-1">
-                      Delivery Time *
-                    </label>
-                    <input
-                      type="time"
-                      id="deliveryTime"
-                      name="deliveryTime"
-                      value={formData.deliveryTime}
-                      onChange={handleInputChange}
-                      required
-                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
-                    />
+                    <label htmlFor="deliveryTime" className="block text-sm font-medium text-gray-700 mb-1">Delivery Time *</label>
+                    <input type="time" id="deliveryTime" name="deliveryTime" value={formData.deliveryTime} onChange={handleInputChange} required className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500" />
                   </div>
                 )}
-                
                 <div>
-                  <label htmlFor="eventTime" className="block text-sm font-medium text-gray-700 mb-1">
-                    Event Time
-                  </label>
-                  <input
-                    type="time"
-                    id="eventTime"
-                    name="eventTime"
-                    value={formData.eventTime}
-                    onChange={handleInputChange}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
-                  />
+                  <label htmlFor="eventTime" className="block text-sm font-medium text-gray-700 mb-1">Event Time</label>
+                  <input type="time" id="eventTime" name="eventTime" value={formData.eventTime} onChange={handleInputChange} className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500" />
                   <p className="mt-1 text-xs text-gray-500">Only required if this order is for an event</p>
                 </div>
-                
                 <div>
-                  <VenueSelector
-                    selectedVenue={formData.selectedVenue}
-                    onVenueSelect={(venue) => setFormData(prev => ({ ...prev, selectedVenue: venue }))}
-                    className="relative"
-                  />
+                  <VenueSelector selectedVenue={formData.selectedVenue} onVenueSelect={(venue) => setFormData(prev => ({ ...prev, selectedVenue: venue }))} className="relative" />
                 </div>
                 
                 <div>
@@ -490,9 +512,7 @@ const InquiryForm: React.FC = () => {
                   onChange={handleInputChange}
                   className="h-4 w-4 text-coral-600 border-gray-300 rounded"
                 />
-                <span className="ml-2 text-sm text-gray-700">
-                  Would you like to set up a cake tasting?
-                </span>
+                <span className="ml-2 text-sm text-gray-700">Would you like to set up a cake tasting?</span>
               </label>
             </div>
 
@@ -507,19 +527,58 @@ const InquiryForm: React.FC = () => {
                 <p className="text-sm text-gray-600 mb-2">
                   Upload photos that inspire your vision
                 </p>
-                <button
-                  type="button"
-                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
-                >
-                  Choose Files
-                </button>
+              <label className="inline-flex cursor-pointer items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors">
+                Choose Files
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  className="sr-only"
+                  onChange={event => setSelectedFiles(previous => [
+                    ...previous,
+                    ...Array.from(event.target.files ?? []),
+                  ])}
+                />
+              </label>
                 <p className="text-xs text-gray-500 mt-2">
-                  PNG, JPG, GIF up to 10MB each
+                PNG, JPG, GIF, WEBP up to 10MB each
                 </p>
+              {selectedFiles.length > 0 && (
+                <ul className="mt-3 space-y-1 text-left text-sm text-gray-600">
+                  {selectedFiles.map((file, index) => (
+                    <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{file.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.name}`}
+                        onClick={() => setSelectedFiles(files => files.filter((_, fileIndex) => fileIndex !== index))}
+                        className="text-red-600 hover:text-red-800"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               </div>
             </div>
 
             {/* Additional Notes */}
+            <div>
+              <label htmlFor="dietaryNotes" className="block text-sm font-medium text-gray-700 mb-1">
+                Dietary Requirements or Allergies
+              </label>
+              <textarea
+                id="dietaryNotes"
+                name="dietaryNotes"
+                rows={2}
+                value={formData.dietaryNotes}
+                onChange={handleInputChange}
+                placeholder="List any allergies or dietary requirements"
+                className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:border-coral-500"
+              />
+            </div>
+
             <div>
               <label htmlFor="additionalNotes" className="block text-sm font-medium text-gray-700 mb-1">
                 Additional Notes or Special Requests
@@ -547,9 +606,10 @@ const InquiryForm: React.FC = () => {
             <div className="pt-4">
               <button
                 type="submit"
+                disabled={submitting}
                 className="w-full inline-flex justify-center items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 focus:outline-none focus:ring-offset-2 transition-all"
               >
-                Submit Inquiry
+                {submitting ? 'Submitting...' : 'Submit Inquiry'}
               </button>
             </div>
           </form>

@@ -94,6 +94,11 @@ export interface OrderAction {
 
 export interface Quote {
   id: string;
+  jobBase?: string;
+  inquiryNumber?: string;
+  inquiryId?: string;
+  customerId?: string;
+  quoteNumber?: string;
   eventType: string;
   eventTime?: string;
   fulfillmentType: 'pickup' | 'delivery';
@@ -101,10 +106,53 @@ export interface Quote {
   deliveryTime?: string;
   eventDate: string;
   dueDate?: string;
-  status: 'accepted' | 'sent' | 'draft' | 'rejected' | 'expired';
+  status: 'approved' | 'sent' | 'draft' | 'declined' | 'expired';
   total: number;
   createdAt: string;
   expiryDate: string;
+}
+
+export type InquiryStatus = 'new' | 'in_review' | 'quoted' | 'booked' | 'declined';
+
+export interface InquiryItem {
+  id: string;
+  inquiryId?: string;
+  serviceName: string;
+  description: string;
+  quantity: number;
+}
+
+export interface InquiryFile {
+  id: string;
+  inquiryId?: string;
+  storagePath: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface CustomerRecord {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuoteItem {
+  id: string;
+  quoteId: string;
+  name: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
 }
 
 export interface InvoiceItem {
@@ -196,8 +244,14 @@ export interface Event {
 // Comprehensive Inquiry Interface
 export interface Inquiry {
   id: string;
+  inquiryNumber?: string;
+  jobBase?: string;
+  shopId?: string;
+  customerId?: string;
   type: 'celebration' | 'wedding' | 'corporate';
-  status: 'new' | 'opened' | 'contacted' | 'quoted' | 'converted' | 'declined';
+  status: InquiryStatus;
+  source?: string;
+  eventType?: string;
   
   // Common fields across all inquiry types
   firstName: string;
@@ -209,10 +263,21 @@ export interface Inquiry {
   pickupTime?: string;
   deliveryTime?: string;
   eventTime?: string;
+  occasion?: string;
+  venue?: string;
+  address?: string;
   guestCount?: number;
   budget?: string;
+  theme?: string;
+  colors?: string;
+  tasting?: boolean;
+  referral?: string;
+  dietaryNotes?: string;
   hearAboutUs?: string;
   additionalNotes?: string;
+  answers?: Record<string, unknown>;
+  items?: InquiryItem[];
+  files?: InquiryFile[];
   
   // Type-specific details
   details: CelebrationInquiryDetails | WeddingInquiryDetails | CorporateInquiryDetails;
@@ -241,6 +306,7 @@ export interface CelebrationInquiryDetails {
 
 export interface WeddingInquiryDetails {
   weddingDate: string;
+  occasion?: string;
   venue?: string;
   weddingSize: 'intimate' | 'medium' | 'large';
   services: string[];
@@ -313,7 +379,20 @@ export interface InquiryForm {
   hearAboutUs: string;
   inspirationPhotos: File[];
   submittedAt: string;
-  status: 'new' | 'contacted' | 'quoted' | 'converted' | 'declined';
+  status: InquiryStatus;
+}
+
+export interface QuoteAction {
+  id: string;
+  type: 'status_change' | 'note_added' | 'email_sent';
+  description: string;
+  performedBy: string;
+  performedAt: string;
+  details?: {
+    previousStatus?: string;
+    newStatus?: string;
+    notes?: string;
+  };
 }
 
 export type MaterialCategory =

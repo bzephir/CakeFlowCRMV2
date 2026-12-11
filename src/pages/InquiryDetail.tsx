@@ -1,25 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useInquiryContext } from '../context/InquiryContext';
-import { useQuoteContext } from '../context/QuoteContext';
 import Header from '../components/Header';
+import { useToast } from '../components/ToastProvider';
+import { createInquiryFileSignedUrl, getInquiry as fetchInquiryById } from '../services/inquiryService';
 import { formatTime } from '../utils/formatters';
 import { 
   ArrowLeft,
-  ArrowRight,
   Mail,
   Phone,
   Calendar,
+  DollarSign,
   Clock,
   User,
   MessageSquare,
-  CheckCircle2,
-  XCircle,
   FileText,
-  DollarSign,
-  Send,
   Plus,
-  Edit,
   Cake,
   Building2,
   Users,
@@ -31,30 +27,112 @@ import {
   FileCheck,
   Utensils,
   Truck,
-  Briefcase,
-  Eye
+  Briefcase
 } from 'lucide-react';
-import { Inquiry, InquiryAction } from '../types';
-import { generateDocumentNumber } from '../utils/documentNumbering';
+import {
+  CelebrationInquiryDetails,
+  CorporateInquiryDetails,
+  Inquiry,
+  InquiryAction,
+  InquiryStatus,
+  WeddingInquiryDetails,
+} from '../types';
+import { getOrderForQuote, getQuoteForInquiry, QuoteDetailRecord } from '../services/jobService';
 
 const InquiryDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { getInquiryById, updateInquiry, addAction } = useInquiryContext();
-  const { addQuote } = useQuoteContext();
+  const { getInquiryById, updateInquiry, markAsOpened, addAction, loading: inquiriesLoading, error: inquiriesError } = useInquiryContext();
+  const { showToast } = useToast();
   
   const [inquiry, setInquiry] = useState<Inquiry | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  const [inquiryLoadError, setInquiryLoadError] = useState<string | null>(null);
   const [newNote, setNewNote] = useState('');
   const [showAddNote, setShowAddNote] = useState(false);
+  const [fileUrls, setFileUrls] = useState<Array<{ name: string; url: string }>>([]);
+  const [relatedQuote, setRelatedQuote] = useState<QuoteDetailRecord | null>(null);
+  const [relatedOrder, setRelatedOrder] = useState<{ id: string; orderNumber: string } | null>(null);
+  const openedInquiryId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (id) {
-      const inquiryData = getInquiryById(id);
-      setInquiry(inquiryData);
-      setLoading(false);
+    let active = true;
+    if (inquiriesLoading) {
+      setLoading(true);
+      return () => { active = false; };
     }
-  }, [id, getInquiryById]);
+
+    if (!id) {
+      setInquiry(undefined);
+      setInquiryLoadError('No inquiry ID was provided.');
+      setLoading(false);
+      return () => { active = false; };
+    }
+
+    const cachedInquiry = getInquiryById(id);
+    if (cachedInquiry) {
+      setInquiry(cachedInquiry);
+      setInquiryLoadError(null);
+      setLoading(false);
+      return () => { active = false; };
+    }
+
+    setInquiry(undefined);
+    setInquiryLoadError(null);
+    setLoading(true);
+    void fetchInquiryById(id)
+      .then(data => {
+        if (active) setInquiry(data);
+      })
+      .catch(error => {
+        if (!active) return;
+        setInquiry(undefined);
+        setInquiryLoadError(error instanceof Error ? error.message : 'Unable to load inquiry details.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [id, getInquiryById, inquiriesLoading]);
+
+  useEffect(() => {
+    if (inquiry?.status === 'new' && openedInquiryId.current !== inquiry.id) {
+      openedInquiryId.current = inquiry.id;
+      markAsOpened(inquiry.id);
+    }
+  }, [inquiry?.id, inquiry?.status, markAsOpened]);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    void getQuoteForInquiry(id).then(async quote => {
+      if (!active) return;
+      setRelatedQuote(quote);
+      setRelatedOrder(quote ? await getOrderForQuote(quote.id) : null);
+    }).catch(error => {
+      if (active) showToast(error instanceof Error ? error.message : 'Unable to load related job records.', 'error');
+    });
+    return () => { active = false; };
+  }, [id, showToast]);
+
+  useEffect(() => {
+    let active = true;
+    const files = inquiry?.files ?? [];
+    if (!files.length) {
+      setFileUrls([]);
+      return () => { active = false; };
+    }
+    void Promise.all(files.map(async file => ({
+      name: file.fileName,
+      url: await createInquiryFileSignedUrl(file.storagePath),
+    }))).then(urls => {
+      if (active) setFileUrls(urls);
+    }).catch(fileError => {
+      if (active) showToast(fileError instanceof Error ? fileError.message : 'Unable to load inquiry attachments.', 'error');
+    });
+    return () => { active = false; };
+  }, [inquiry?.files, showToast]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -79,10 +157,9 @@ const InquiryDetail: React.FC = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'new': return 'bg-coral-100 text-coral-800';
-      case 'opened': return 'bg-aqua-100 text-aqua-800';
-      case 'contacted': return 'bg-mint-100 text-mint-800';
+      case 'in_review': return 'bg-aqua-100 text-aqua-800';
       case 'quoted': return 'bg-pink-100 text-pink-800';
-      case 'converted': return 'bg-purple-100 text-purple-800';
+      case 'booked': return 'bg-purple-100 text-purple-800';
       case 'declined': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
@@ -112,13 +189,12 @@ const InquiryDetail: React.FC = () => {
     }
   };
 
-  const handleStatusChange = (newStatus: string) => {
+  const handleStatusChange = (newStatus: InquiryStatus) => {
     if (!inquiry) return;
-    
-    updateInquiry(inquiry.id, { status: newStatus as any });
+    updateInquiry(inquiry.id, { status: newStatus });
     setInquiry({
       ...inquiry,
-      status: newStatus as any,
+      status: newStatus,
       lastUpdated: new Date().toISOString()
     });
   };
@@ -136,9 +212,15 @@ const InquiryDetail: React.FC = () => {
     });
     
     // Refresh inquiry data
-    const updatedInquiry = getInquiryById(inquiry.id);
-    setInquiry(updatedInquiry);
-    
+    const action: InquiryAction = {
+      id: crypto.randomUUID(),
+      type: 'note_added',
+      description: 'Added note',
+      performedBy: 'admin',
+      performedAt: new Date().toISOString(),
+      details: { notes: newNote },
+    };
+    setInquiry({ ...inquiry, actions: [...inquiry.actions, action] });
     // Reset form
     setNewNote('');
     setShowAddNote(false);
@@ -146,87 +228,20 @@ const InquiryDetail: React.FC = () => {
 
   const handleCreateQuote = () => {
     if (!inquiry) return;
-    
-    // Add action for quote creation
-    addAction(inquiry.id, {
-      type: 'quote_sent',
-      description: 'Created quote',
-      performedBy: 'admin',
-      details: {
-        quoteId: ''  // Will be filled in by the quote context
-      }
-    });
-    
-    // Update status if not already quoted or converted
-    if (inquiry.status !== 'quoted' && inquiry.status !== 'converted') {
-      updateInquiry(inquiry.id, { status: 'quoted' });
+    if (relatedQuote) {
+      navigate(`/quotes/${relatedQuote.id}/edit`);
+      return;
     }
-    
-    // Navigate to create quote page with customer info
     navigate('/quotes/new', {
       state: { inquiryId: inquiry.id }
     });
   };
 
-  const handleCreateOrder = () => {
-    if (!inquiry) return;
-    
-    // Generate new order number
-    const orderNumber = generateDocumentNumber('order');
-    
-    // Add action for order creation
-    addAction(inquiry.id, {
-      type: 'status_change',
-      description: 'Converted to order',
-      performedBy: 'admin',
-      details: {
-        previousStatus: inquiry.status,
-        newStatus: 'converted'
-      }
-    });
-    
-    // Update status to converted
-    updateInquiry(inquiry.id, { status: 'converted' });
-    
-    // Navigate to create order page with customer info
-    navigate('/orders/new', { 
-      state: { 
-        orderNumber,
-        customerId: inquiry.id,
-        customerName: `${inquiry.firstName} ${inquiry.lastName}`,
-        customerEmail: inquiry.email,
-        customerPhone: inquiry.phone,
-        eventDate: inquiry.eventDate,
-        eventType: inquiry.type
-      } 
-    });
-  };
-
   const handleSendEmail = () => {
-    if (!inquiry) return;
-    
-    addAction(inquiry.id, {
-      type: 'email_sent',
-      description: 'Sent follow-up email',
-      performedBy: 'admin',
-      details: {
-        emailSubject: `Re: ${inquiry.type.charAt(0).toUpperCase() + inquiry.type.slice(1)} Inquiry`
-      }
-    });
-    
-    // Update status if still new
-    if (inquiry.status === 'new') {
-      updateInquiry(inquiry.id, { status: 'contacted' });
-    }
-    
-    // Refresh inquiry data
-    const updatedInquiry = getInquiryById(inquiry.id);
-    setInquiry(updatedInquiry);
-    
-    alert('Email functionality would be implemented here');
+    showToast('Email sending is not connected yet.', 'error');
   };
 
-  const renderWeddingDetails = (details: any) => (
+  const renderWeddingDetails = (details: WeddingInquiryDetails) => (
     <div className="space-y-3">
       <div className="flex items-start">
         <Tag className="h-4 w-4 mr-2 text-gray-400 mt-0.5" />
@@ -265,7 +280,7 @@ const InquiryDetail: React.FC = () => {
           <div>
             <p className="text-sm font-medium text-gray-900">Flavors</p>
             <ul className="text-sm text-gray-600 list-disc list-inside">
-              {details.flavors.map((flavor: string, index: number) => (
+              {details.flavors.map((flavor, index) => (
                 <li key={index}>{flavor}</li>
               ))}
             </ul>
@@ -279,7 +294,7 @@ const InquiryDetail: React.FC = () => {
           <div>
             <p className="text-sm font-medium text-gray-900">Dietary Restrictions</p>
             <ul className="text-sm text-gray-600 list-disc list-inside">
-              {details.dietaryRestrictions.map((restriction: string, index: number) => (
+              {details.dietaryRestrictions.map((restriction, index) => (
                 <li key={index}>{restriction}</li>
               ))}
             </ul>
@@ -317,7 +332,7 @@ const InquiryDetail: React.FC = () => {
     </div>
   );
 
-  const renderCelebrationDetails = (details: any) => (
+  const renderCelebrationDetails = (details: CelebrationInquiryDetails) => (
     <div className="space-y-3">
       <div className="flex items-start">
         <Tag className="h-4 w-4 mr-2 text-gray-400 mt-0.5" />
@@ -357,7 +372,7 @@ const InquiryDetail: React.FC = () => {
     </div>
   );
 
-  const renderCorporateDetails = (details: any) => (
+  const renderCorporateDetails = (details: CorporateInquiryDetails) => (
     <div className="space-y-3">
       <div className="flex items-start">
         <Building2 className="h-4 w-4 mr-2 text-gray-400 mt-0.5" />
@@ -438,17 +453,9 @@ const InquiryDetail: React.FC = () => {
 
   const renderTypeSpecificDetails = () => {
     if (!inquiry) return null;
-    
-    switch (inquiry.type) {
-      case 'wedding':
-        return renderWeddingDetails(inquiry.details);
-      case 'celebration':
-        return renderCelebrationDetails(inquiry.details);
-      case 'corporate':
-        return renderCorporateDetails(inquiry.details);
-      default:
-        return null;
-    }
+    if ('weddingDate' in inquiry.details) return renderWeddingDetails(inquiry.details);
+    if ('companyName' in inquiry.details) return renderCorporateDetails(inquiry.details);
+    return renderCelebrationDetails(inquiry.details);
   };
 
   if (loading) {
@@ -460,12 +467,15 @@ const InquiryDetail: React.FC = () => {
   }
 
   if (!inquiry) {
+    const loadError = inquiryLoadError || inquiriesError;
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="h-12 w-12 text-coral-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-semibold text-gray-900 mb-2">Inquiry Not Found</h2>
-          <p className="text-gray-600 mb-4">The inquiry you're looking for doesn't exist or has been removed.</p>
+          <h2 className="text-2xl font-semibold text-gray-900 mb-2">{loadError ? 'Unable to Load Inquiry' : 'Inquiry Not Found'}</h2>
+          <p role={loadError ? 'alert' : undefined} className="text-gray-600 mb-4">
+            {loadError || "The inquiry you're looking for doesn't exist or has been removed."}
+          </p>
           <button
             onClick={() => navigate('/inquiries')}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
@@ -480,7 +490,7 @@ const InquiryDetail: React.FC = () => {
 
   return (
     <div className="flex-1 overflow-hidden">
-      <Header title={`Inquiry ${inquiry.id}`} />
+      <Header title={`Inquiry ${inquiry.inquiryNumber || inquiry.id}`} />
       
       <div className="p-6">
         {/* Back Button */}
@@ -543,14 +553,7 @@ const InquiryDetail: React.FC = () => {
                       className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-aqua-400 to-aqua-500 hover:from-aqua-500 hover:to-aqua-600 transition-all"
                     >
                       <FileText className="h-4 w-4 mr-1" />
-                      Create Quote
-                    </button>
-                    <button
-                      onClick={handleCreateOrder}
-                      className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
-                    >
-                      <DollarSign className="h-4 w-4 mr-1" />
-                      Create Order
+                      {relatedQuote ? 'Edit Quote' : 'Create Quote'}
                     </button>
                   </div>
                 </div>
@@ -671,6 +674,25 @@ const InquiryDetail: React.FC = () => {
             </div>
 
             {/* Activity Timeline */}
+            {fileUrls.length > 0 && (
+              <div className="bg-white shadow-sm rounded-lg border border-gray-200">
+                <div className="p-6">
+                  <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
+                    <FileCheck className="h-5 w-5 mr-2 text-aqua-500" />
+                    Inquiry References
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {fileUrls.map(file => (
+                      <a key={file.url} href={file.url} target="_blank" rel="noreferrer" className="block rounded border border-gray-200 p-2 text-sm text-coral-700 hover:bg-gray-50">
+                        {file.name}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Activity Timeline */}
             <div className="bg-white shadow-sm rounded-lg border border-gray-200">
               <div className="p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -779,98 +801,19 @@ const InquiryDetail: React.FC = () => {
             <div className="bg-white shadow-sm rounded-lg border border-gray-200">
               <div className="p-6">
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Status</h3>
-                
-                <div className="space-y-3">
-                  <button
-                    onClick={() => handleStatusChange('opened')}
-                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                      inquiry.status === 'opened' 
-                        ? 'border-aqua-500 bg-aqua-50 text-aqua-800' 
-                        : 'border-gray-200 hover:bg-gray-50'
-                    }`}
-                    disabled={inquiry.status === 'opened'}
-                  >
-                    <div className="flex items-center">
-                      <Eye className="h-4 w-4 mr-2" />
-                      <span>Opened</span>
-                    </div>
-                    {inquiry.status === 'opened' && (
-                      <CheckCircle2 className="h-4 w-4 text-aqua-500" />
-                    )}
-                  </button>
-                  
-                  <button
-                    onClick={() => handleStatusChange('contacted')}
-                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                      inquiry.status === 'contacted' 
-                        ? 'border-mint-500 bg-mint-50 text-mint-800' 
-                        : 'border-gray-200 hover:bg-gray-50'
-                    }`}
-                    disabled={inquiry.status === 'contacted'}
-                  >
-                    <div className="flex items-center">
-                      <Phone className="h-4 w-4 mr-2" />
-                      <span>Contacted</span>
-                    </div>
-                    {inquiry.status === 'contacted' && (
-                      <CheckCircle2 className="h-4 w-4 text-mint-500" />
-                    )}
-                  </button>
-                  
-                  <button
-                    onClick={() => handleStatusChange('quoted')}
-                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                      inquiry.status === 'quoted' 
-                        ? 'border-pink-500 bg-pink-50 text-pink-800' 
-                        : 'border-gray-200 hover:bg-gray-50'
-                    }`}
-                    disabled={inquiry.status === 'quoted'}
-                  >
-                    <div className="flex items-center">
-                      <FileText className="h-4 w-4 mr-2" />
-                      <span>Quoted</span>
-                    </div>
-                    {inquiry.status === 'quoted' && (
-                      <CheckCircle2 className="h-4 w-4 text-pink-500" />
-                    )}
-                  </button>
-                  
-                  <button
-                    onClick={() => handleStatusChange('converted')}
-                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                      inquiry.status === 'converted' 
-                        ? 'border-purple-500 bg-purple-50 text-purple-800' 
-                        : 'border-gray-200 hover:bg-gray-50'
-                    }`}
-                    disabled={inquiry.status === 'converted'}
-                  >
-                    <div className="flex items-center">
-                      <ArrowRight className="h-4 w-4 mr-2" />
-                      <span>Converted</span>
-                    </div>
-                    {inquiry.status === 'converted' && (
-                      <CheckCircle2 className="h-4 w-4 text-purple-500" />
-                    )}
-                  </button>
-                  
-                  <button
-                    onClick={() => handleStatusChange('declined')}
-                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                      inquiry.status === 'declined' 
-                        ? 'border-gray-500 bg-gray-50 text-gray-800' 
-                        : 'border-gray-200 hover:bg-gray-50'
-                    }`}
-                    disabled={inquiry.status === 'declined'}
-                  >
-                    <div className="flex items-center">
-                      <XCircle className="h-4 w-4 mr-2" />
-                      <span>Declined</span>
-                    </div>
-                    {inquiry.status === 'declined' && (
-                      <CheckCircle2 className="h-4 w-4 text-gray-500" />
-                    )}
-                  </button>
-                </div>
+                <label htmlFor="inquiry-status" className="sr-only">Inquiry status</label>
+                <select
+                  id="inquiry-status"
+                  value={inquiry.status}
+                  onChange={event => handleStatusChange(event.target.value as InquiryStatus)}
+                  className={`w-full rounded-md border border-gray-300 p-3 text-sm font-medium ${getStatusColor(inquiry.status)}`}
+                >
+                  <option value="new">New</option>
+                  <option value="in_review">In Review</option>
+                  <option value="quoted">Quoted</option>
+                  <option value="booked">Booked</option>
+                  <option value="declined">Declined</option>
+                </select>
               </div>
             </div>
 
@@ -880,6 +823,22 @@ const InquiryDetail: React.FC = () => {
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
                 
                 <div className="space-y-3">
+                  {relatedQuote && (
+                    <button
+                      onClick={() => navigate(`/quotes/${relatedQuote.id}`)}
+                      className="w-full rounded-md border border-aqua-200 bg-aqua-50 px-4 py-2 text-sm font-medium text-aqua-800 hover:bg-aqua-100"
+                    >
+                      Quote {relatedQuote.quoteNumber}
+                    </button>
+                  )}
+                  {relatedOrder && (
+                    <button
+                      onClick={() => navigate(`/orders/${relatedOrder.id}`)}
+                      className="w-full rounded-md border border-coral-200 bg-coral-50 px-4 py-2 text-sm font-medium text-coral-800 hover:bg-coral-100"
+                    >
+                      Order {relatedOrder.orderNumber}
+                    </button>
+                  )}
                   <button
                     onClick={handleSendEmail}
                     className="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors"
@@ -893,16 +852,9 @@ const InquiryDetail: React.FC = () => {
                     className="w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-aqua-400 to-aqua-500 hover:from-aqua-500 hover:to-aqua-600 transition-all"
                   >
                     <FileText className="h-4 w-4 mr-2" />
-                    Create Quote
+                    {relatedQuote ? 'Edit Quote' : 'Create Quote'}
                   </button>
                   
-                  <button
-                    onClick={handleCreateOrder}
-                    className="w-full inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gradient-to-r from-coral-400 to-pink-400 hover:from-coral-500 hover:to-pink-500 transition-all"
-                  >
-                    <DollarSign className="h-4 w-4 mr-2" />
-                    Create Order
-                  </button>
                 </div>
               </div>
             </div>
@@ -915,7 +867,7 @@ const InquiryDetail: React.FC = () => {
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Inquiry ID:</span>
-                    <span className="font-medium text-gray-900">{inquiry.id}</span>
+                    <span className="font-medium text-gray-900">{inquiry.inquiryNumber || inquiry.id}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Submitted:</span>

@@ -1,6 +1,15 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Inquiry, InquiryAction } from '../types';
-import { mockInquiries, getNewInquiriesCount } from '../data/mockData';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { Inquiry, InquiryAction, InquiryStatus } from '../types';
+import { useAuth } from './AuthContext';
+import { useToast } from '../components/ToastProvider';
+import {
+  appendInquiryAction,
+  createInquiry as persistInquiry,
+  deleteInquiry as removeInquiry,
+  getInquiry as fetchInquiryById,
+  listInquiries,
+  updateInquiryStatus,
+} from '../services/inquiryService';
 
 interface InquiryContextType {
   inquiries: Inquiry[];
@@ -21,6 +30,15 @@ interface InquiryContextType {
   getInquiriesByType: (type: 'celebration' | 'wedding' | 'corporate') => Inquiry[];
 }
 
+function getOperationErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    const code = 'code' in error && typeof error.code === 'string' ? ` (${error.code})` : '';
+    return `${error.message}${code}`;
+  }
+  return 'The inquiry change could not be saved.';
+}
+
 const InquiryContext = createContext<InquiryContextType | undefined>(undefined);
 
 export const useInquiryContext = () => {
@@ -39,141 +57,154 @@ export const InquiryProvider: React.FC<InquiryProviderProps> = ({ children }) =>
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { isStaff, loading: authLoading } = useAuth();
+  const { showToast } = useToast();
 
-  // Initialize with mock data
   useEffect(() => {
+    let active = true;
+    if (authLoading) {
+      setLoading(true);
+      return () => { active = false; };
+    }
+    if (!isStaff) {
+      setInquiries([]);
+      setLoading(false);
+      setError(null);
+      return () => { active = false; };
+    }
+
+    setLoading(true);
+    setError(null);
+    void listInquiries().then(data => {
+      if (active) setInquiries(data);
+    }).catch(loadError => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Failed to load inquiries.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => { active = false; };
+  }, [authLoading, isStaff]);
+
+  const refreshInquiries = useCallback(async () => {
     try {
-      setInquiries(mockInquiries);
-      setLoading(false);
-    } catch (err) {
-      setError('Failed to load inquiries');
-      setLoading(false);
+      const data = await listInquiries();
+      setInquiries(data);
+      setError(null);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to refresh inquiries.');
     }
   }, []);
 
-  // Calculate new inquiries count
+  const withErrorState = useCallback((operation: () => Promise<void>) => {
+    void operation().catch(operationError => {
+      const message = getOperationErrorMessage(operationError);
+      showToast(message, 'error');
+      void refreshInquiries().finally(() => setError(message));
+    });
+  }, [refreshInquiries, showToast]);
+
   const newInquiriesCount = inquiries.filter(inquiry => inquiry.status === 'new').length;
 
-  // Generate unique ID for new inquiries
-  const generateInquiryId = (): string => {
-    const year = new Date().getFullYear();
-    const existingIds = inquiries
-      .map(inquiry => inquiry.id)
-      .filter(id => id.startsWith(`INQ-${year}-`))
-      .map(id => parseInt(id.split('-')[2]))
-      .filter(num => !isNaN(num));
-    
-    const nextNumber = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
-    return `INQ-${year}-${nextNumber.toString().padStart(3, '0')}`;
-  };
+  const addInquiry = useCallback((inquiryData: Omit<Inquiry, 'id' | 'submittedAt' | 'lastUpdated' | 'actions'>) => {
+    withErrorState(async () => {
+      await persistInquiry({
+        firstName: inquiryData.firstName,
+        lastName: inquiryData.lastName,
+        email: inquiryData.email,
+        phone: inquiryData.phone,
+        type: inquiryData.type,
+        eventDate: inquiryData.eventDate,
+        fulfillmentType: inquiryData.fulfillmentType,
+        pickupTime: inquiryData.pickupTime,
+        deliveryTime: inquiryData.deliveryTime,
+        eventTime: inquiryData.eventTime,
+        occasion: inquiryData.occasion,
+        venue: inquiryData.venue,
+        address: inquiryData.address,
+        guestCount: inquiryData.guestCount,
+        budget: inquiryData.budget,
+        theme: inquiryData.theme,
+        colors: inquiryData.colors,
+        tasting: inquiryData.tasting,
+        referral: inquiryData.referral,
+        dietaryNotes: inquiryData.dietaryNotes,
+        additionalNotes: inquiryData.additionalNotes,
+        source: inquiryData.source,
+        answers: inquiryData.answers,
+        items: inquiryData.items?.map(item => ({
+          serviceName: item.serviceName,
+          description: item.description,
+          quantity: item.quantity,
+        })),
+      });
+      await refreshInquiries();
+      showToast('Inquiry saved as new.');
+    });
+  }, [refreshInquiries, showToast, withErrorState]);
 
-  // Generate unique ID for actions
-  const generateActionId = (): string => {
-    return `ACT-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  };
-
-  const addInquiry = (inquiryData: Omit<Inquiry, 'id' | 'submittedAt' | 'lastUpdated' | 'actions'>) => {
-    const now = new Date().toISOString();
-    const newInquiry: Inquiry = {
-      ...inquiryData,
-      id: generateInquiryId(),
-      submittedAt: now,
-      lastUpdated: now,
-      actions: [
-        {
-          id: generateActionId(),
-          type: 'status_change',
-          description: 'Inquiry submitted',
-          performedBy: 'System',
-          performedAt: now,
-          details: {
-            newStatus: inquiryData.status
-          }
-        }
-      ]
-    };
-
-    setInquiries(prev => [newInquiry, ...prev]);
-  };
-
-  const updateInquiry = (id: string, updates: Partial<Inquiry>) => {
-    setInquiries(prev => prev.map(inquiry => {
-      if (inquiry.id === id) {
-        const updatedInquiry = {
-          ...inquiry,
-          ...updates,
-          lastUpdated: new Date().toISOString()
-        };
-
-        // If status is being updated, add an action
-        if (updates.status && updates.status !== inquiry.status) {
-          const statusAction: InquiryAction = {
-            id: generateActionId(),
-            type: 'status_change',
-            description: `Status changed from ${inquiry.status} to ${updates.status}`,
-            performedBy: updates.assignedTo || 'admin',
-            performedAt: new Date().toISOString(),
-            details: {
-              previousStatus: inquiry.status,
-              newStatus: updates.status
-            }
-          };
-
-          updatedInquiry.actions = [...inquiry.actions, statusAction];
-        }
-
-        return updatedInquiry;
+  const updateInquiry = useCallback((id: string, updates: Partial<Inquiry>) => {
+    if (updates.status) {
+      const status = updates.status as InquiryStatus;
+      const current = inquiries.find(inquiry => inquiry.id === id);
+      if (current) {
+        setInquiries(previous => previous.map(inquiry => inquiry.id === id
+          ? { ...inquiry, status, lastUpdated: new Date().toISOString() }
+          : inquiry));
       }
-      return inquiry;
-    }));
-  };
-
-  const markAsOpened = (id: string) => {
-    const inquiry = inquiries.find(inq => inq.id === id);
-    if (inquiry && inquiry.status === 'new') {
-      updateInquiry(id, { 
-        status: 'opened',
-        assignedTo: 'admin' // In a real app, this would be the current user
+      withErrorState(async () => {
+        await updateInquiryStatus(id, status);
+        await refreshInquiries();
+        showToast('Inquiry status updated.');
       });
     }
-  };
+  }, [inquiries, refreshInquiries, showToast, withErrorState]);
 
-  const addAction = (inquiryId: string, actionData: Omit<InquiryAction, 'id' | 'performedAt'>) => {
-    const newAction: InquiryAction = {
-      ...actionData,
-      id: generateActionId(),
-      performedAt: new Date().toISOString()
-    };
+  const markAsOpened = useCallback((id: string) => {
+    const inquiry = inquiries.find(item => item.id === id);
+    if (inquiry) {
+      if (inquiry.status === 'new') updateInquiry(id, { status: 'in_review' });
+      return;
+    }
 
-    setInquiries(prev => prev.map(inquiry => {
-      if (inquiry.id === inquiryId) {
-        return {
-          ...inquiry,
-          actions: [...inquiry.actions, newAction],
-          lastUpdated: new Date().toISOString()
-        };
+    withErrorState(async () => {
+      const loadedInquiry = await fetchInquiryById(id);
+      if (loadedInquiry.status === 'new') {
+        await updateInquiryStatus(id, 'in_review');
       }
-      return inquiry;
-    }));
-  };
+      await refreshInquiries();
+    });
+  }, [inquiries, refreshInquiries, updateInquiry, withErrorState]);
 
-  const deleteInquiry = (id: string) => {
-    setInquiries(prev => prev.filter(inquiry => inquiry.id !== id));
-  };
+  const addAction = useCallback((inquiryId: string, actionData: Omit<InquiryAction, 'id' | 'performedAt'>) => {
+    const action: InquiryAction = {
+      ...actionData,
+      id: crypto.randomUUID(),
+      performedAt: new Date().toISOString(),
+    };
+    setInquiries(previous => previous.map(inquiry => inquiry.id === inquiryId
+      ? { ...inquiry, actions: [...inquiry.actions, action] }
+      : inquiry));
+    withErrorState(async () => {
+      await appendInquiryAction(inquiryId, action);
+      await refreshInquiries();
+      showToast('Inquiry note saved.');
+    });
+  }, [refreshInquiries, showToast, withErrorState]);
 
-  const getInquiryById = (id: string): Inquiry | undefined => {
-    return inquiries.find(inquiry => inquiry.id === id);
-  };
+  const deleteInquiry = useCallback((id: string) => {
+    withErrorState(async () => {
+      await removeInquiry(id);
+      setInquiries(previous => previous.filter(inquiry => inquiry.id !== id));
+      showToast('Inquiry deleted.');
+    });
+  }, [showToast, withErrorState]);
 
-  const getInquiriesByStatus = (status: string): Inquiry[] => {
-    return inquiries.filter(inquiry => inquiry.status === status);
-  };
+  const getInquiryById = useCallback((id: string): Inquiry | undefined => inquiries.find(inquiry => inquiry.id === id), [inquiries]);
+  const getInquiriesByStatus = useCallback((status: string): Inquiry[] => inquiries.filter(inquiry => inquiry.status === status), [inquiries]);
+  const getInquiriesByType = useCallback((type: 'celebration' | 'wedding' | 'corporate'): Inquiry[] => inquiries.filter(inquiry => inquiry.type === type), [inquiries]);
 
-  const getInquiriesByType = (type: 'celebration' | 'wedding' | 'corporate'): Inquiry[] => {
-    return inquiries.filter(inquiry => inquiry.type === type);
-  };
-
-  const contextValue: InquiryContextType = {
+  const contextValue: InquiryContextType = useMemo(() => ({
     inquiries,
     newInquiriesCount,
     loading,
@@ -185,8 +216,12 @@ export const InquiryProvider: React.FC<InquiryProviderProps> = ({ children }) =>
     deleteInquiry,
     getInquiryById,
     getInquiriesByStatus,
-    getInquiriesByType
-  };
+    getInquiriesByType,
+  }), [
+    inquiries, newInquiriesCount, loading, error, addInquiry, updateInquiry,
+    markAsOpened, addAction, deleteInquiry, getInquiryById, getInquiriesByStatus,
+    getInquiriesByType,
+  ]);
 
   return (
     <InquiryContext.Provider value={contextValue}>
